@@ -20,17 +20,20 @@ El resto de áreas aparece en el menú como fichas "Fase N" y ya tiene sus tabla
    1. `supabase/migrations/0001_base.sql` — usuarios, clientes, tarifario, cotizaciones, vistas, función `guardar_cotizacion` y permisos (RLS).
    2. `supabase/migrations/0002_operaciones_finanzas.sql` — equipos, partes diarios, gastos, cajas, compromisos y la vista de utilidad por equipo.
    3. `supabase/migrations/0003_historico.sql` — resúmenes multi-año (`v_ventas_mensuales`, `v_anios`) para comparar años y proyectar.
-   4. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
+   4. `supabase/migrations/0004_permisos_data_api.sql` — permisos de la Data API.
+   5. `supabase/migrations/0005_cotizacion_servicio.sql` — plantilla de servicio (ítems generales con desglose y costeo), opción de ocultar el costo unitario y firma de gerencia.
+   6. `supabase/migrations/0006_clientes_contacto.sql` — clientes empresa o persona natural (DNI), teléfono y correo por separado.
+   7. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
 
    > Con la CLI: `supabase link --project-ref <ref>` y luego `supabase db push` (migraciones). El seed se ejecuta aparte en el SQL Editor.
 
 ### Usuarios
 
-El inicio de sesión usa el **usuario** (AZELAYA, FFONSECA…). Por dentro se convierte en el correo
+Las cuentas son **por puesto**, no por persona. El inicio de sesión usa el **usuario** (GERENCIA, COMERCIAL…). Por dentro se convierte en el correo
 `usuario@marc-eirl.com` (dominio configurable con `VITE_LOGIN_DOMAIN`).
 
-1. **Authentication → Users → Add user → Create new user** para cada persona, marcando *Auto Confirm User*:
-   `mordonez@marc-eirl.com`, `azelaya@marc-eirl.com`, `ffonseca@marc-eirl.com`, `rruiz@marc-eirl.com` (con su contraseña).
+1. **Authentication → Users → Add user → Create new user** para cada puesto, marcando *Auto Confirm User*:
+   `gerencia@marc-eirl.com`, `administracion@marc-eirl.com`, `comercial@marc-eirl.com`, `operaciones@marc-eirl.com` (con su contraseña).
 2. En el SQL Editor, crea su perfil y rol:
 
 ```sql
@@ -38,10 +41,10 @@ insert into public.perfiles (id, usuario, nombre, rol)
 select id, upper(split_part(email, '@', 1)), v.nombre, v.rol
 from auth.users u
 join (values
-  ('mordonez@marc-eirl.com', 'María Ordoñez',  'gerencia'),
-  ('azelaya@marc-eirl.com',  'Angie Zelaya',   'administracion'),
-  ('ffonseca@marc-eirl.com', 'Fátima Fonseca', 'comercial'),
-  ('rruiz@marc-eirl.com',    'Ricardo Ruiz',   'operaciones')
+  ('gerencia@marc-eirl.com',       'Gerencia General',        'gerencia'),
+  ('administracion@marc-eirl.com', 'Administración',          'administracion'),
+  ('comercial@marc-eirl.com',      'Asesoría Comercial',      'comercial'),
+  ('operaciones@marc-eirl.com',    'Jefatura de Operaciones', 'operaciones')
 ) as v(email, nombre, rol) on v.email = u.email
 on conflict (id) do update set nombre = excluded.nombre, rol = excluded.rol;
 ```

@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
-import { configurado } from '../lib/supabase'
+import { configurado, LOGIN_DOMAIN } from '../lib/supabase'
 import { Topo } from '../components/Topo'
 import { Icon } from '../components/Icon'
 
 export function Login() {
   const { ingresar } = useAuth()
-  const [usuario, setUsuario] = useState(() => localStorage.getItem('marc_usuario') || '')
+  // Solo se escribe lo que va antes de la @; el dominio se agrega solo.
+  const limpiar = (v: string) => v.trim().toLowerCase().split('@')[0]
+  const [usuario, setUsuario] = useState(() => limpiar(localStorage.getItem('marc_usuario') || ''))
   const [clave, setClave] = useState('')
   const [ver, setVer] = useState(false)
   const [recordar, setRecordar] = useState(true)
@@ -20,7 +22,7 @@ export function Login() {
     const err = await ingresar(usuario, clave)
     setEnviando(false)
     if (err) { setError(err); return }
-    recordar ? localStorage.setItem('marc_usuario', usuario.trim().toUpperCase()) : localStorage.removeItem('marc_usuario')
+    recordar ? localStorage.setItem('marc_usuario', limpiar(usuario)) : localStorage.removeItem('marc_usuario')
   }
 
   return (
@@ -39,7 +41,15 @@ export function Login() {
           <h2>Ingresa a tu cuenta</h2>
           <div className="sub">Usa el usuario asignado por la empresa.</div>
           {!configurado && <div className="err">Falta configurar Supabase en el archivo .env (ver README).</div>}
-          <label>Usuario<input value={usuario} onChange={e => setUsuario(e.target.value)} autoComplete="username" placeholder="Ej.: AZELAYA o azelaya@marc-eirl.com" autoFocus={!usuario} /></label>
+          <label>Usuario
+            <span className="dom">
+              <span className="dom-box">
+                <span className="dom-sizer" aria-hidden="true">{usuario || 'usuario'}</span>
+                <input size={1} value={usuario} onChange={e => setUsuario(limpiar(e.target.value))} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="usuario" autoFocus={!usuario} />
+              </span>
+              <span className="dom-suf">@{LOGIN_DOMAIN}</span>
+            </span>
+          </label>
           <label>Contraseña
             <span className="pw">
               <input type={ver ? 'text' : 'password'} value={clave} onChange={e => setClave(e.target.value)} autoComplete="current-password" autoFocus={!!usuario} />

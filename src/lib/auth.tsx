@@ -24,15 +24,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe()
   }, [])
 
+  // Supabase renueva la sesión al volver a la pestaña (nuevo objeto session, mismo usuario).
+  // El perfil solo se vuelve a leer si cambia el usuario; así no se desmonta la pantalla
+  // ni se pierde lo que se estaba digitando.
+  const uid = session?.user.id ?? null
   useEffect(() => {
-    if (!session) { setPerfil(null); return }
+    if (!uid) { setPerfil(null); return }
     setCargando(true)
-    supabase.from('perfiles').select('*').eq('id', session.user.id).maybeSingle()
+    supabase.from('perfiles').select('*').eq('id', uid).maybeSingle()
       .then(({ data, error }) => {
         setErrorPerfil(error ? `${error.code ?? ''} ${error.message}`.trim() : null)
         setPerfil((data as Perfil) ?? null); setCargando(false)
       })
-  }, [session])
+  }, [uid])
 
   const ingresar = async (usuario: string, clave: string) => {
     const u = usuario.trim().toLowerCase()

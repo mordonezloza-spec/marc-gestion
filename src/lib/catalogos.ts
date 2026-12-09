@@ -59,3 +59,8 @@ export const AREAS: Area[] = [
 export const GRUPOS: [string, string[]][] = [['Gestión comercial', ['comercial']], ['Operación', ['operaciones', 'mantenimiento', 'rrhh']], ['Administración', ['finanzas', 'costos']], ['Dirección', ['gerencia']]]
 export const secPath = (s: Seccion) => s.path || `/seccion/${s.id}`
 export const findSec = (id: string) => { for (const a of AREAS) { const s = a.secs.find(x => x.id === id); if (s) return { a, s } } return null }
+
+/** Ítems generales típicos de una cotización de servicio (proyecto) */
+export const GRUPOS_SERVICIO = ['PERSONAL', 'SUMINISTRO DE ACCESORIOS', 'ALQUILER DE MAQUINARIA', 'MATERIALES', 'TRASLADOS', 'EPP, SCTR Y EMO']
+/** % de utilidad sugerido por ítem general (como en el Excel de costeo) */
+export const UTIL_DEF = (g: string) => (/PERSONAL/i.test(g) ? 30 : /SUMINISTRO|MATERIAL/i.test(g) ? 10 : 0)

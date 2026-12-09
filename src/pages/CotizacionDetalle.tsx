@@ -40,6 +40,9 @@ export function CotizacionDetalle() {
   }
 
   const fact = r.tipo_comprobante !== 'LIBRE'
+  const serv = r.plantilla === 'SERVICIO'
+  const unit = r.mostrar_precio_unit !== false
+  const puntos = (t: string | null) => (t || '').split('\n').map(x => x.trim().replace(/^[-•✓*]\s*/, '')).filter(Boolean)
   const sub = Number(r.venta), igv = Number(r.igv)
   const lineas = items.length ? items : [{ descripcion: r.descripcion || 'Servicio', unidad: 'SERVICIO', cantidad: 1, precio_unitario: sub }]
   const venc = r.fecha_comprobante && r.condicion_pago ? addDays(r.fecha_comprobante, condDias(r.condicion_pago)) : null
@@ -75,28 +78,51 @@ export function CotizacionDetalle() {
       <div className="grid2">
         <div className="doc">
           <div className="dh">
-            <div><img src="/logo.png" alt="MARC" /><div style={{ color: '#5B6678', marginTop: 6 }}>RUC {empresa?.ruc} · {empresa?.direccion}</div></div>
-            <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><div style={{ color: '#5B6678', fontWeight: 600, fontSize: 11, letterSpacing: '.5px' }}>COTIZACIÓN N°</div><b className="no">{r.numero}</b></div>
+            <div><img src="/logo.png" alt="MARC" />
+              <div style={{ color: '#5B6678', marginTop: 6 }}>RUC {empresa?.ruc} · {empresa?.direccion}</div>
+              {(empresa?.telefono || empresa?.correo) && <div style={{ color: '#5B6678' }}>{[empresa?.telefono && `Cel. ${empresa.telefono}`, empresa?.correo].filter(Boolean).join(' · ')}</div>}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14 }}>
+              <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><div style={{ color: '#5B6678', fontWeight: 600, fontSize: 11, letterSpacing: '.5px' }}>COTIZACIÓN N°</div><b className="no">{r.numero}</b></div>
+              {empresa?.certificacion_img && <img className="cert" src={empresa.certificacion_img} alt="Certificación" />}
+            </div>
           </div>
           <div className="meta">
             <span>Señores:</span><b>{r.cliente}</b><span>Fecha:</span><b>{fdate(r.fecha)}</b>
-            <span>Atención:</span><span style={{ color: '#14213D' }}>{r.contacto || '—'}</span><span>Validez:</span><b>{r.validez_dias} días</b>
-            <span>R.U.C.:</span><span style={{ color: '#14213D' }}>{r.ruc || '—'}</span><span>Moneda:</span><b>{r.moneda === 'USD' ? 'Dólares' : 'Soles'}</b>
+            <span>Atención:</span><span style={{ color: '#14213D' }}>{r.contacto || '—'}{(r.telefono || r.correo) && <span style={{ color: '#5B6678' }}> · {[r.telefono, r.correo].filter(Boolean).join(' · ')}</span>}</span><span>Validez:</span><b>{r.validez_dias} días</b>
+            <span>{(r.ruc || '').length === 8 ? 'DNI:' : 'R.U.C.:'}</span><span style={{ color: '#14213D' }}>{r.ruc || '—'}</span><span>Moneda:</span><b>{r.moneda === 'USD' ? 'Dólares' : 'Soles'}</b>
             <span>Lugar:</span><span style={{ color: '#14213D' }}>{r.sede || '—'}</span><span /><span />
+            {serv && r.asunto && <><span>Asunto:</span><b style={{ gridColumn: 'span 3' }}>{r.asunto}</b></>}
           </div>
-          <p style={{ margin: '6px 0 10px' }}>En respuesta a su solicitud nos es grato saludarle y presentarle la siguiente propuesta económica:</p>
-          <table><thead><tr><th>Ítem</th><th>Descripción</th><th className="num">Cant.</th><th className="num">Costo unit.</th><th className="num">Subtotal</th></tr></thead><tbody>
+          <p style={{ margin: '6px 0 10px' }}>En respuesta a su solicitud nos es grato saludarle y presentarle la siguiente propuesta {serv ? 'de trabajo' : 'económica'}:</p>
+          {serv && puntos(r.descripcion_trabajo).length > 0 && <div className="bloque"><b>Descripción del trabajo</b><ul>{puntos(r.descripcion_trabajo).map((p, i) => <li key={i}>{p}</li>)}</ul></div>}
+          {serv && puntos(r.cliente_brinda).length > 0 && <div className="bloque"><b>{r.cliente} brindará lo siguiente</b><ul>{puntos(r.cliente_brinda).map((p, i) => <li key={i}>{p}</li>)}</ul></div>}
+          {serv ? (
+            <table className="tserv"><thead><tr><th style={{ width: 44 }}>Ítem</th><th style={{ width: 60 }} className="num">Cant.</th><th>Descripción</th><th className="num" style={{ width: 130 }}>Monto</th></tr></thead>
+              <tbody>{lineas.map((it, i) => (
+                <Fragment key={i}>
+                  <tr className="gr"><td>{i + 1}</td><td colSpan={2}><b>{it.descripcion}</b></td><td className="num"><b>{money(Number(it.cantidad) * Number(it.precio_unitario), r.moneda)}</b></td></tr>
+                  {r.mostrar_detalle && (it.detalle ?? []).filter(l => !l.oculto).map((l, j) => <tr key={j} className="ln"><td /><td className="num">{Number(l.cantidad)}</td><td>{l.descripcion}</td><td /></tr>)}
+                </Fragment>))}
+              </tbody></table>
+          ) : <table><thead><tr><th>Ítem</th><th>Descripción</th><th className="num">Cant.</th>{unit && <th className="num">Costo unit.</th>}<th className="num">{unit ? 'Subtotal' : 'Monto'}</th></tr></thead><tbody>
             {!r.mostrar_detalle
-              ? <tr><td>1</td><td>{r.descripcion || lineas[0].descripcion}</td><td className="num">1</td><td className="num">{money(sub, r.moneda)}</td><td className="num">{money(sub, r.moneda)}</td></tr>
+              ? <tr><td>1</td><td>{r.descripcion || lineas[0].descripcion}</td><td className="num">1</td>{unit && <td className="num">{money(sub, r.moneda)}</td>}<td className="num">{money(sub, r.moneda)}</td></tr>
               : lineas.map((it, i) => <tr key={i}><td>{i + 1}</td><td>{it.descripcion}</td><td className="num">{Number(it.cantidad)} {it.unidad === 'HORAS' ? 'h' : ''}</td>
-                <td className="num">{money(Number(it.precio_unitario), r.moneda)}</td><td className="num">{money(Number(it.cantidad) * Number(it.precio_unitario), r.moneda)}</td></tr>)}
-          </tbody></table>
+                {unit && <td className="num">{money(Number(it.precio_unitario), r.moneda)}</td>}<td className="num">{money(Number(it.cantidad) * Number(it.precio_unitario), r.moneda)}</td></tr>)}
+          </tbody></table>}
           <div className="totals" style={{ marginTop: 10 }}>
             <span>Sub total</span><b>{money(sub, r.moneda)}</b><span>I.G.V. 18%</span><b>{fact ? money(igv, r.moneda) : 'No aplica'}</b>
             <span className="big">Total</span><b className="big">{money(sub + igv, r.moneda)}</b>
           </div>
           <p style={{ whiteSpace: 'pre-line', marginTop: 14, fontSize: 12 }}><b>CONDICIONES COMERCIALES</b>{'\n'}{r.condiciones || COND_DEF}</p>
           {(empresa?.cuenta_soles || empresa?.cuenta_detraccion) && <p style={{ fontSize: 12 }}><b>DATOS BANCARIOS</b><br />{empresa?.cuenta_soles}<br />{empresa?.cuenta_detraccion}</p>}
+          {r.con_firma && <div className="firma">
+            <span>Atentamente,</span>
+            {empresa?.firma_img ? <img src={empresa.firma_img} alt="Firma" /> : <div className="firma-linea" />}
+            {empresa?.firma_nombre && <b>{empresa.firma_nombre}</b>}
+            {empresa?.firma_cargo && <span>{empresa.firma_cargo}</span>}
+          </div>}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="card"><h2>Seguimiento del servicio</h2><div className="steps">

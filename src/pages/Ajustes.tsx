@@ -27,7 +27,8 @@ export function Ajustes() {
   const guardar = async (ev: FormEvent) => {
     ev.preventDefault(); if (!e) return
     const { error } = await supabase.from('empresa').update({ razon_social: e.razon_social, ruc: e.ruc, direccion: e.direccion, telefono: e.telefono, correo: e.correo,
-      cuenta_soles: e.cuenta_soles, cuenta_detraccion: e.cuenta_detraccion }).eq('id', 1)
+      cuenta_soles: e.cuenta_soles, cuenta_detraccion: e.cuenta_detraccion,
+      firma_img: e.firma_img, firma_nombre: e.firma_nombre, firma_cargo: e.firma_cargo, certificacion_img: e.certificacion_img }).eq('id', 1)
     toast(error ? 'No se pudo guardar: ' + error.message : 'Datos de la empresa guardados')
   }
   const campo = (k: keyof Empresa, label: string, ph = '') => (
@@ -42,6 +43,13 @@ export function Ajustes() {
             {campo('telefono', 'Teléfono')}{campo('correo', 'Correo')}
             {campo('cuenta_soles', 'Cuenta corriente en soles', 'Ej.: Cuenta corriente BCP soles N° …')}
             {campo('cuenta_detraccion', 'Cuenta de detracciones', 'Ej.: Banco de la Nación N° …')}
+            <h3 style={{ margin: '10px 0 0' }}>Firma y certificación en las cotizaciones</h3>
+            <Imagen label="Firma de gerencia (imagen PNG o JPG, de preferencia con fondo blanco o transparente)" valor={e.firma_img} editable={puedeEmpresa}
+              onChange={v => setE({ ...e, firma_img: v })} alto={90} />
+            {campo('firma_nombre', 'Nombre bajo la firma', 'Ej.: MARÍA DEL CARMEN ORDOÑEZ LOZA')}
+            {campo('firma_cargo', 'Cargo', 'Ej.: GERENTE GENERAL')}
+            <Imagen label="Logo de certificación (opcional, ej. SGS)" valor={e.certificacion_img} editable={puedeEmpresa}
+              onChange={v => setE({ ...e, certificacion_img: v })} alto={60} />
             {puedeEmpresa && <div className="toolbar" style={{ justifyContent: 'flex-end' }}><button className="btn pri" type="submit">Guardar</button></div>}
           </form>}
           <p className="sub">Se usan en las cotizaciones e informes. Las cuentas bancarias aparecen al pie de cada cotización.</p>
@@ -67,5 +75,33 @@ export function Ajustes() {
         </>}
       </div>
     </>
+  )
+}
+
+/** Carga una imagen, la reduce (máx. 700 px) y la guarda como texto en la base de datos. */
+function Imagen({ label, valor, editable, onChange, alto }: { label: string; valor: string | null; editable: boolean; onChange: (v: string | null) => void; alto: number }) {
+  const cargar = (file?: File) => {
+    if (!file) return
+    const img = new Image()
+    img.onload = () => {
+      const k = Math.min(1, 700 / Math.max(img.width, img.height))
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k)
+      cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height)
+      onChange(cv.toDataURL('image/png')); URL.revokeObjectURL(img.src)
+    }
+    img.src = URL.createObjectURL(file)
+  }
+  return (
+    <div>
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{label}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        {valor ? <img src={valor} alt="" style={{ height: alto, maxWidth: 260, objectFit: 'contain', background: '#fff', border: '1px solid var(--line)', borderRadius: 8, padding: 4 }} />
+          : <span className="sub">Sin imagen</span>}
+        {editable && <>
+          <label className="btn sm" style={{ cursor: 'pointer' }}>Elegir imagen<input type="file" accept="image/png,image/jpeg" hidden onChange={ev => cargar(ev.target.files?.[0])} /></label>
+          {valor && <button type="button" className="btn sm ghost danger" onClick={() => onChange(null)}>Quitar</button>}
+        </>}
+      </div>
+    </div>
   )
 }

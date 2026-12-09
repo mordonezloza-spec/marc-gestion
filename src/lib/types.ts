@@ -5,10 +5,12 @@ export interface Perfil { id: string; usuario: string; nombre: string; rol: Rol;
 export interface Empresa {
   razon_social: string; ruc: string; direccion: string | null; telefono: string | null; correo: string | null
   cuenta_soles: string | null; cuenta_detraccion: string | null; prefijo_base_anio: number
+  firma_img: string | null; firma_nombre: string | null; firma_cargo: string | null; certificacion_img: string | null
 }
 
 export interface Cliente {
   id: string; razon_social: string; ruc: string | null; direccion: string | null; rubro: string | null; condicion_pago: string | null
+  tipo_persona?: 'JURIDICA' | 'NATURAL'; dni?: string | null; contacto?: string | null; telefono?: string | null; correo?: string | null
 }
 export interface ClienteResumen extends Cliente {
   cotizaciones: number; aceptadas: number; venta_pen: number; ultima_cotizacion: string | null; servicios_tarifa: string[] | null
@@ -27,10 +29,12 @@ export type EstadoPago = 'PENDIENTE DE FACTURACIÓN' | 'PENDIENTE DE PAGO' | 'CA
 
 export interface Cotizacion {
   id: string; numero: string; fecha: string; cliente_id: string; cliente: string
-  ruc: string | null; direccion: string | null; sede: string | null; contacto: string | null; correo: string | null
+  ruc: string | null; direccion: string | null; sede: string | null; contacto: string | null; correo: string | null; telefono: string | null
   asesor: string | null; motivo_contacto: string | null; servicio: string | null
   tipo_comprobante: 'FACTURADO' | 'LIBRE'; moneda: 'PEN' | 'USD'; tipo_cambio: number | null; validez_dias: number
   descripcion: string | null; mostrar_detalle: boolean
+  plantilla: Plantilla; asunto: string | null; descripcion_trabajo: string | null; cliente_brinda: string | null
+  mostrar_precio_unit: boolean; con_firma: boolean
   subtotal: number; total_libre: number; detraccion_pct: number; detraccion_monto: number
   condiciones: string | null; gastos_adm_pct: number
   estado: EstadoCot; motivo_rechazo: string | null; obs_comercial: string | null
@@ -42,5 +46,11 @@ export interface Cotizacion {
   venta: number; igv: number; total: number; fecha_vencimiento: string | null; dias_atraso: number | null
 }
 
-export interface Item { id?: string; descripcion: string; unidad: string; cantidad: number; precio_unitario: number }
+export type Plantilla = 'ALQUILER' | 'SERVICIO'
+/** Renglón del desglose de un ítem general. Costo = cantidad × veces × costo_unitario; precio = costo × (1 + utilidad). oculto = solo para el costeo, no sale en la cotización. */
+export interface Linea { cantidad: number; descripcion: string; veces: number; costo_unitario: number; utilidad_pct: number; oculto?: boolean }
+export interface Item {
+  id?: string; descripcion: string; unidad: string; cantidad: number; precio_unitario: number
+  detalle?: Linea[]; utilidad_pct?: number | null; costo_en_soles?: boolean
+}
 export interface Costo { id?: string; rubro: string; detalle: string | null; monto: number }
