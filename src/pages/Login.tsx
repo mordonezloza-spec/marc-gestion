@@ -4,11 +4,16 @@ import { configurado, LOGIN_DOMAIN } from '../lib/supabase'
 import { Topo } from '../components/Topo'
 import { Icon } from '../components/Icon'
 
+// Usuario recordado en este navegador. Se cambió el nombre de la clave al pasar a cuentas por puesto
+// para olvidar los usuarios personales antiguos (azelaya, mordonez…) que ya no existen.
+const CLAVE_USUARIO = 'marc_usuario_puesto'
+try { localStorage.removeItem('marc_usuario') } catch { /* sin acceso */ }
+
 export function Login() {
   const { ingresar } = useAuth()
   // Solo se escribe lo que va antes de la @; el dominio se agrega solo.
   const limpiar = (v: string) => v.trim().toLowerCase().split('@')[0]
-  const [usuario, setUsuario] = useState(() => limpiar(localStorage.getItem('marc_usuario') || ''))
+  const [usuario, setUsuario] = useState(() => limpiar(localStorage.getItem(CLAVE_USUARIO) || ''))
   const [clave, setClave] = useState('')
   const [ver, setVer] = useState(false)
   const [recordar, setRecordar] = useState(true)
@@ -22,7 +27,7 @@ export function Login() {
     const err = await ingresar(usuario, clave)
     setEnviando(false)
     if (err) { setError(err); return }
-    recordar ? localStorage.setItem('marc_usuario', limpiar(usuario)) : localStorage.removeItem('marc_usuario')
+    recordar ? localStorage.setItem(CLAVE_USUARIO, limpiar(usuario)) : localStorage.removeItem(CLAVE_USUARIO)
   }
 
   return (
