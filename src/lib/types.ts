@@ -34,7 +34,7 @@ export interface Cotizacion {
   tipo_comprobante: 'FACTURADO' | 'LIBRE'; moneda: 'PEN' | 'USD'; tipo_cambio: number | null; validez_dias: number
   descripcion: string | null; mostrar_detalle: boolean
   plantilla: Plantilla; asunto: string | null; descripcion_trabajo: string | null; cliente_brinda: string | null
-  mostrar_precio_unit: boolean; con_firma: boolean; bloques?: Bloque[]
+  mostrar_precio_unit: boolean; con_firma: boolean; bloques?: Bloque[]; guias_remision?: string | null; transportista?: string | null
   subtotal: number; total_libre: number; detraccion_pct: number; detraccion_monto: number
   condiciones: string | null; gastos_adm_pct: number; gastos_adm_real_pct?: number
   estado: EstadoCot; motivo_rechazo: string | null; obs_comercial: string | null
@@ -49,13 +49,19 @@ export interface Cotizacion {
 export type Plantilla = 'ALQUILER' | 'SERVICIO'
 /** Renglón del desglose de un ítem general. Costo = cantidad × veces × costo_unitario; precio = costo × (1 + utilidad). oculto = solo para el costeo, no sale en la cotización. nota = comentario interno (proveedores).
  *  cant_cliente = cantidad que ve el cliente (sin valor: la real; 1; 0 = no se muestra).
- *  tipo TEXTO = renglón de texto libre de varias líneas (ej.: RECOJO / ENTREGA), sin costo. */
+ *  tipo TEXTO = renglón de texto libre de varias líneas (ej.: RECOJO / ENTREGA), sin costo.
+ *  tipo NOTA = nota del ítem que sale en la cotización ("Nota: …"). */
 export interface Bloque { titulo: string; texto: string }
-export interface Linea { cantidad: number; descripcion: string; veces: number; costo_unitario: number; utilidad_pct: number; oculto?: boolean; nota?: string; cant_cliente?: number | null; tipo?: 'TEXTO' }
+export interface Linea { cantidad: number; descripcion: string; veces: number; costo_unitario: number; utilidad_pct: number; oculto?: boolean; nota?: string; cant_cliente?: number | null; tipo?: 'TEXTO' | 'NOTA' }
 export interface Item {
   id?: string; descripcion: string; unidad: string; cantidad: number; precio_unitario: number
-  detalle?: Linea[]; utilidad_pct?: number | null; costo_en_soles?: boolean
+  detalle?: Linea[]; utilidad_pct?: number | null; costo_en_soles?: boolean; dias?: number | null
 }
+/** Monto de un ítem: cantidad × precio unitario × días (si se alquila por días). */
+export const montoItem = (it: Pick<Item, 'cantidad' | 'precio_unitario' | 'dias'>) =>
+  (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0) * (it.dias == null ? 1 : Number(it.dias) || 0)
+/** Nota visible de un ítem (guardada como renglón NOTA en el detalle) */
+export const notaItem = (it: Pick<Item, 'detalle'>) => (it.detalle ?? []).find(l => l.tipo === 'NOTA')?.descripcion?.trim() || ''
 export interface Costo { id?: string; rubro: string; detalle: string | null; monto: number }
 
 /** Costo real del servicio (cuadro de utilidad). monto = cantidad × costo_unitario + costo_he (lo calcula la base). */

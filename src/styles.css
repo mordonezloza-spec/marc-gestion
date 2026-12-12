@@ -349,3 +349,10 @@ span.only-print,h1.only-print{display:none}
 .bloque-ed-h input{font-weight:700;text-transform:uppercase}
 .grupo tr.txt-libre textarea{min-height:60px}
 .doc .tserv tr.txt td{font-size:12px;line-height:1.45;padding-top:6px;padding-bottom:6px}
+
+/* Notas visibles por ítem */
+.grupo-nota{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:12px;color:var(--muted)}
+.grupo-nota textarea{min-height:44px;background:#F3F7FD}
+tr.nota-vis td{border-top:0;padding-top:0}
+tr.nota-vis textarea{min-height:44px;background:#F3F7FD}
+.doc .tserv tr.nota td,.doc tr.nota-al td{font-size:11.5px;font-style:italic;color:#14213D;padding-top:4px;padding-bottom:6px}

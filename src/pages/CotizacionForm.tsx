@@ -8,11 +8,12 @@ import { ok, useQuery } from '../lib/useQuery'
 import { useAuth } from '../lib/auth'
 import { ASESORES, COND_DEF, COSTO_CAT, DETR_DEF, DETR_TXT, GRUPOS_SERVICIO, MOTIVOS, SERVICIOS, UNIDADES, UTIL_DEF } from '../lib/catalogos'
 import { hoyISO, money, n } from '../lib/format'
+import { montoItem, notaItem } from '../lib/types'
 import type { Bloque, Cliente, Costo, Cotizacion, Item, Linea, Plantilla, Tarifa } from '../lib/types'
 
 type Modo = 'nueva' | 'editar' | 'version'
 /** Ítem general de una cotización de servicio. auto = el precio sigue al sugerido (costo + utilidad). */
-type Grupo = { descripcion: string; detalle: Linea[]; utilidad_pct: number; costo_en_soles: boolean; precio_unitario: number; auto: boolean }
+type Grupo = { descripcion: string; detalle: Linea[]; utilidad_pct: number; costo_en_soles: boolean; precio_unitario: number; auto: boolean; nota?: string }
 const lineaVacia = (u = 0): Linea => ({ cantidad: 1, descripcion: '', veces: 1, costo_unitario: 0, utilidad_pct: u })
 // Cantidad que ve el cliente: personal y máquinas suelen ir con 1 (los días son internos); suministros con su cantidad real
 type CantCli = 'REAL' | 'UNO' | 'NINGUNA'
@@ -29,7 +30,8 @@ const grupoTraslado = (): Grupo => ({
     { cantidad: 1, descripcion: 'COSTO DEL RECORRIDO (interno)', veces: 1, costo_unitario: 0, utilidad_pct: 0, oculto: true, cant_cliente: 0 }],
 })
 const grupoNuevo = (g = ''): Grupo => ({ descripcion: g, detalle: [lineaEn(lineaVacia(UTIL_DEF(g)), CANT_DEF(g))], utilidad_pct: UTIL_DEF(g), costo_en_soles: true, precio_unitario: 0, auto: true })
-const costoLinea = (l: Linea) => n(l.cantidad) * n(l.veces) * n(l.costo_unitario)
+const costoLinea = (l: Linea) => (l.tipo ? 0 : n(l.cantidad) * n(l.veces) * n(l.costo_unitario))
+const lineaNota = (t: string): Linea => ({ tipo: 'NOTA', cantidad: 0, descripcion: t, veces: 0, costo_unitario: 0, utilidad_pct: 0 })
 const costoGrupo = (g: Grupo) => g.detalle.reduce((s, l) => s + costoLinea(l), 0)
 
 export function CotizacionForm({ modo }: { modo: Modo }) {
@@ -73,7 +75,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const c0 = base?.cot
   // Borrador automático: lo digitado se guarda en el navegador y se recupera al volver.
   const claveBorrador = `marc_borrador_${modo}_${c0?.id ?? 'nueva'}`
-  const [borrador] = useState<{ f?: object; items?: Item[]; grupos?: Grupo[]; costos?: Costo[]; dpManual?: number | null } | null>(() => { try { return JSON.parse(localStorage.getItem(claveBorrador) || 'null') } catch { return null } })
+  const [borrador] = useState<{ f?: object; items?: (Item & { nota?: string })[]; grupos?: Grupo[]; costos?: Costo[]; dpManual?: number | null } | null>(() => { try { return JSON.parse(localStorage.getItem(claveBorrador) || 'null') } catch { return null } })
   const [f, setF] = useState(() => { const ini = {
     fecha: modo === 'editar' && c0 ? c0.fecha : hoyISO(),
     asesor: c0?.asesor || ASESORES[0], motivo_contacto: c0?.motivo_contacto || MOTIVOS[0],
@@ -88,10 +90,10 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(s => ({ ...s, [k]: v }))
   const esServ0 = c0?.plantilla === 'SERVICIO'
   const [grupos, setGrupos] = useState<Grupo[]>(() => borrador?.grupos ?? (esServ0 && base?.items.length
-    ? base.items.map(x => ({ descripcion: x.descripcion, detalle: (x.detalle ?? []).map(l => ({ ...l, utilidad_pct: n(l.utilidad_pct ?? x.utilidad_pct ?? 0) })),
+    ? base.items.map(x => ({ descripcion: x.descripcion, nota: notaItem(x), detalle: (x.detalle ?? []).filter(l => l.tipo !== 'NOTA').map(l => ({ ...l, utilidad_pct: n(l.utilidad_pct ?? x.utilidad_pct ?? 0) })),
         utilidad_pct: n(x.utilidad_pct ?? 0), costo_en_soles: x.costo_en_soles ?? true, precio_unitario: n(x.cantidad) * n(x.precio_unitario), auto: false }))
     : ['PERSONAL', 'SUMINISTRO DE ACCESORIOS', 'ALQUILER DE MAQUINARIA'].map(grupoNuevo)))
-  const [items, setItems] = useState<Item[]>(() => borrador?.items ?? (base?.items.length && !esServ0 ? base.items.map(x => ({ ...x }))
+  const [items, setItems] = useState<(Item & { nota?: string })[]>(() => borrador?.items ?? (base?.items.length && !esServ0 ? base.items.map(x => ({ ...x, nota: notaItem(x) }))
     : c0 ? [{ descripcion: c0.descripcion || '', unidad: 'SERVICIO', cantidad: 1, precio_unitario: Number(c0.venta) }]
       : [{ descripcion: '', unidad: 'HORAS', cantidad: 1, precio_unitario: 0 }]))
   const [costos, setCostos] = useState<Costo[]>(() => borrador?.costos ?? (base?.costos ?? []).map(x => ({ ...x })))
@@ -126,7 +128,8 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const costoMon = (g: Grupo) => g.detalle.reduce((s, l) => s + aMoneda(g, costoLinea(l)), 0)
   const [notasAbiertas, setNotasAbiertas] = useState<Set<string>>(new Set())
   const alternarNota = (k: string) => setNotasAbiertas(s => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })
-  const sub = serv ? grupos.reduce((s, g) => s + precioG(g), 0) : items.reduce((s, it) => s + n(it.cantidad) * n(it.precio_unitario), 0)
+  const conDias = !serv && items.some(it => it.dias != null)
+  const sub = serv ? grupos.reduce((s, g) => s + precioG(g), 0) : items.reduce((s, it) => s + montoItem(it), 0)
   const costoServ = grupos.reduce((s, g) => s + aSoles(g, costoGrupo(g)), 0) // en S/
   const igv = fact ? sub * 0.18 : 0, tot = sub + igv
   const totPEN = f.moneda === 'USD' ? tot * n(f.tipo_cambio) : tot
@@ -134,7 +137,8 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const dm = Math.round(totPEN * dp)
   const horas = items.filter(i => i.unidad === 'HORAS').reduce((s, i) => s + n(i.cantidad), 0)
   const subPEN = usd ? sub * tc : sub
-  const cd = serv ? costoServ : costos.reduce((s, x) => s + n(x.monto), 0), ga = (cd * n(f.gastos_adm_pct)) / 100, ut = subPEN - cd - ga
+  // En servicio la utilidad ya va en cada renglón: no se suman gastos administrativos al estimado
+  const cd = serv ? costoServ : costos.reduce((s, x) => s + n(x.monto), 0), ga = serv ? 0 : (cd * n(f.gastos_adm_pct)) / 100, ut = subPEN - cd - ga
 
   const aplicarTarifa = () => {
     if (!tarifa) return
@@ -155,11 +159,12 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const guardar = async (e: FormEvent) => {
     e.preventDefault(); setError(null)
     if (!f.cliente.trim()) { setError('Indica el cliente.'); return }
-    if (serv ? !grupos.some(g => precioG(g) > 0) : !items.some(i => n(i.cantidad) * n(i.precio_unitario) > 0)) { setError('Agrega al menos un ítem con monto.'); return }
+    if (serv ? !grupos.some(g => precioG(g) > 0) : !items.some(i => montoItem(i) > 0)) { setError('Agrega al menos un ítem con monto.'); return }
     if (serv && !f.asunto.trim()) { setError('Indica el asunto (título del proyecto).'); return }
     const itemsServ = grupos.filter(g => g.descripcion.trim() || precioG(g)).map(g => ({
       descripcion: g.descripcion.trim().toUpperCase() || 'ÍTEM', unidad: 'GLOBAL', cantidad: 1, precio_unitario: precioG(g), utilidad_pct: g.utilidad_pct, costo_en_soles: g.costo_en_soles,
-      detalle: g.detalle.filter(l => l.descripcion.trim() || n(l.costo_unitario)).map(l => ({ ...l, descripcion: l.descripcion.trim() })),
+      detalle: [...g.detalle.filter(l => l.descripcion.trim() || n(l.costo_unitario)).map(l => ({ ...l, descripcion: l.descripcion.trim() })),
+        ...(g.nota?.trim() ? [lineaNota(g.nota.trim())] : [])],
     }))
     const costosServ = grupos.filter(g => costoGrupo(g) > 0).map(g => ({ rubro: g.descripcion.trim().toUpperCase() || 'OTROS', detalle: 'Desglose del ítem', monto: Math.round(aSoles(g, costoGrupo(g)) * 100) / 100 }))
     setGuardando(true)
@@ -172,8 +177,9 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
       plantilla: f.plantilla, asunto: f.asunto.trim() || null, descripcion_trabajo: f.descripcion_trabajo.trim() || null, cliente_brinda: f.cliente_brinda.trim() || null,
       bloques: f.bloques.filter(b => b.titulo.trim() || b.texto.trim()).map(b => ({ titulo: b.titulo.trim().toUpperCase(), texto: b.texto.trim() })),
       mostrar_precio_unit: f.mostrar_precio_unit, con_firma: f.con_firma,
-      subtotal: fact ? sub : 0, total_libre: fact ? 0 : sub, detraccion_pct: dp, detraccion_monto: dm, gastos_adm_pct: f.gastos_adm_pct,
-      items: serv ? itemsServ : items.filter(i => i.descripcion || n(i.cantidad) * n(i.precio_unitario)).map(({ descripcion, unidad, cantidad, precio_unitario }) => ({ descripcion, unidad, cantidad, precio_unitario })),
+      subtotal: fact ? sub : 0, total_libre: fact ? 0 : sub, detraccion_pct: dp, detraccion_monto: dm, gastos_adm_pct: serv ? 0 : f.gastos_adm_pct,
+      items: serv ? itemsServ : items.filter(i => i.descripcion || montoItem(i)).map(({ descripcion, unidad, cantidad, precio_unitario, dias, nota }) =>
+        ({ descripcion, unidad, cantidad, precio_unitario, dias: conDias ? (dias ?? 1) : null, detalle: nota?.trim() ? [lineaNota(nota.trim())] : [] })),
       costos: serv ? costosServ : costos.filter(x => x.detalle || n(x.monto)).map(({ rubro, detalle, monto }) => ({ rubro, detalle, monto })),
     }
     const { data, error } = await supabase.rpc('guardar_cotizacion', { p })
@@ -313,6 +319,9 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                   <label className="inl" title="Cambia la utilidad de todos los renglones de este ítem">Utilidad % del ítem<input type="number" style={{ width: '70px' }} value={g.utilidad_pct}
                     onChange={e => { const u = Number(e.target.value) || 0; setGrupo(gi, { utilidad_pct: u, detalle: g.detalle.map(l => ({ ...l, utilidad_pct: u })) }) }} /></label>
                 </div>
+                <label className="grupo-nota">Nota del ítem <span className="sub">(sale en la cotización, opcional)</span>
+                  <textarea rows={2} value={g.nota ?? ''} onChange={e => setGrupo(gi, { nota: e.target.value })}
+                    placeholder="Ej.: Los lastres de concreto serán entregados en nuestro almacén una vez aceptada la cotización." /></label>
                 <div className="grupo-tot">
                   <span>Sub total (costo)</span><b>{money(c, mc)}{usd && g.costo_en_soles ? <span className="sub"> = {money(cm, 'USD')}</span> : null}</b>
                   <span>Utilidad{cm ? ` (${(Math.round((ug / cm) * 1000) / 10).toLocaleString('es-PE')}%)` : ''}</span><b style={{ color: ug < 0 ? 'var(--bad)' : 'var(--ok)' }}>{money(ug, f.moneda)}</b>
@@ -334,18 +343,34 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
           </div>
         </> : <>
         <div className="tw"><table>
-          <thead><tr><th style={{ minWidth: 240 }}>Descripción</th><th style={{ width: 130 }}>Unidad</th><th className="num" style={{ width: 110 }}>Cantidad</th><th className="num" style={{ width: 130 }}>P. unitario</th><th className="num">Subtotal</th><th /></tr></thead>
+          <thead><tr><th style={{ minWidth: 240 }}>Descripción</th><th style={{ width: 130 }}>Unidad</th><th className="num" style={{ width: 110 }}>Cantidad</th><th className="num" style={{ width: 130 }}>P. unitario</th>{conDias && <th className="num" style={{ width: 90 }}>Días</th>}<th className="num">Subtotal</th><th /></tr></thead>
           <tbody>{items.map((it, i) => (
-            <tr key={i}>
+            <Fragment key={i}>
+            <tr>
               <td><input value={it.descripcion} onChange={e => setItem(i, 'descripcion', e.target.value)} aria-label={`Descripción ítem ${i + 1}`} /></td>
               <td><select value={it.unidad} onChange={e => setItem(i, 'unidad', e.target.value)} aria-label="Unidad">{UNIDADES.map(u => <option key={u}>{u}</option>)}</select></td>
               <td><input type="number" step="0.5" style={{ textAlign: 'right' }} value={it.cantidad} onChange={e => setItem(i, 'cantidad', e.target.value)} aria-label="Cantidad" /></td>
               <td><input type="number" step="0.01" style={{ textAlign: 'right' }} value={it.precio_unitario} onChange={e => setItem(i, 'precio_unitario', e.target.value)} aria-label="Precio unitario" /></td>
-              <td className="num">{money(n(it.cantidad) * n(it.precio_unitario), f.moneda)}</td>
-              <td>{items.length > 1 && <button type="button" className="btn sm ghost danger" onClick={() => setItems(its => its.filter((_, j) => j !== i))} aria-label="Quitar ítem">✕</button>}</td>
-            </tr>))}</tbody>
+              {conDias && <td><NumInput value={it.dias ?? 1} onValue={v => setItems(its => its.map((x, j) => (j === i ? { ...x, dias: Number(v) || 0 } : x)))} aria-label="Días de alquiler" /></td>}
+              <td className="num">{money(montoItem(it), f.moneda)}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                <button type="button" className={`btn sm ghost nota-btn${it.nota?.trim() ? ' con' : ''}`} title="Nota del ítem (sale en la cotización)" aria-label="Nota del ítem"
+                  onClick={() => setItems(its => its.map((x, j) => (j === i ? { ...x, nota: x.nota ?? '' } : x)))}>✎</button>
+                {items.length > 1 && <button type="button" className="btn sm ghost danger" onClick={() => setItems(its => its.filter((_, j) => j !== i))} aria-label="Quitar ítem">✕</button>}
+              </td>
+            </tr>
+            {it.nota !== undefined && <tr className="nota-vis"><td colSpan={conDias ? 7 : 6}>
+              <textarea rows={2} value={it.nota} autoFocus={!it.nota} onChange={e => setItems(its => its.map((x, j) => (j === i ? { ...x, nota: e.target.value } : x)))} aria-label={`Nota del ítem ${i + 1}`}
+                placeholder="Nota que sale en la cotización. Ej.: Se está considerando 4 horas mínimas; de realizarse horas adicionales se realizará un pago adicional según parte diario." />
+            </td></tr>}
+            </Fragment>))}</tbody>
         </table></div>
-        <div className="toolbar" style={{ marginTop: 8 }}><button type="button" className="btn sm" onClick={() => setItems(its => [...its, { descripcion: '', unidad: 'HORAS', cantidad: 1, precio_unitario: 0 }])}>+ Agregar ítem</button></div>
+        <div className="toolbar" style={{ marginTop: 8 }}>
+          <button type="button" className="btn sm" onClick={() => setItems(its => [...its, { descripcion: '', unidad: 'HORAS', cantidad: 1, precio_unitario: 0, ...(conDias ? { dias: 1 } : {}) }])}>+ Agregar ítem</button>
+          <label className="chk" style={{ margin: '0 0 0 8px' }}><input type="checkbox" checked={conDias}
+            onChange={e => setItems(its => its.map(x => ({ ...x, dias: e.target.checked ? (x.dias ?? 1) : null })))} />
+            Multiplicar por días de alquiler (cantidad × precio × días)</label>
+        </div>
         </>}
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 14 }}>
           <div className="form" style={{ gridTemplateColumns: 'repeat(2,minmax(0,170px))' }}>
@@ -393,7 +418,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
         <div className="toolbar" style={{ marginTop: 8 }}>
           <button type="button" className="btn sm" onClick={() => setCostos(cs => [...cs, { rubro: 'PERSONAL', detalle: '', monto: 0 }])}>+ Agregar costo</button>
         </div></>}
-        <div className="toolbar" style={{ marginTop: 8 }}>
+        <div className="toolbar" style={{ marginTop: 8, display: serv ? 'none' : undefined }}>
           <span className="grow" />
           <label style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>Gastos administrativos %<input type="number" style={{ width: 80 }} value={f.gastos_adm_pct} onChange={e => set('gastos_adm_pct', Number(e.target.value))} /></label>
         </div>

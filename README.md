@@ -25,7 +25,8 @@ El resto de áreas aparece en el menú como fichas "Fase N" y ya tiene sus tabla
    6. `supabase/migrations/0006_clientes_contacto.sql` — clientes empresa o persona natural (DNI), teléfono y correo por separado.
    7. `supabase/migrations/0007_ejecucion_servicio.sql` — costos reales del servicio (cuadro de utilidad) e informe final con fotos (bucket `informes` en Storage).
    8. `supabase/migrations/0008_bloques_texto.sql` — bloques de texto libres en la cotización (ej.: lo que brinda MARC).
-   9. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
+   9. `supabase/migrations/0009_dias_y_guias.sql` — días de alquiler por ítem, guías de remisión y transportista.
+   10. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
 
    > Con la CLI: `supabase link --project-ref <ref>` y luego `supabase db push` (migraciones). El seed se ejecuta aparte en el SQL Editor.
 

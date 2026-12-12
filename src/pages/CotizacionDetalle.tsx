@@ -8,6 +8,7 @@ import { ok, useQuery } from '../lib/useQuery'
 import { useAuth } from '../lib/auth'
 import { COND_DEF, COND_PAGO, MOTIVOS_RECHAZO, PAGOS } from '../lib/catalogos'
 import { addDays, condDias, fdate, money } from '../lib/format'
+import { montoItem, notaItem } from '../lib/types'
 import type { Costo, Cotizacion, Empresa, Item } from '../lib/types'
 
 export function CotizacionDetalle() {
@@ -44,15 +45,20 @@ export function CotizacionDetalle() {
   const fact = r.tipo_comprobante !== 'LIBRE'
   const serv = r.plantilla === 'SERVICIO'
   const unit = r.mostrar_precio_unit !== false
-  const puntos = (t: string | null) => (t || '').split('\n').map(x => x.trim().replace(/^([-–•✓✔*➢>]\s*)+/, '')).filter(Boolean)
+  const puntos = (t: string | null) => (t || '').split('\n').flatMap(x => (/^\s*-\s/.test(x) && / - /.test(x.trim().slice(2)) ? x.trim().slice(2).split(' - ') : [x]))
+    .map(x => x.trim().replace(/^([-–•✓✔*➢>]\s*)+/, '')).filter(Boolean)
   const sub = Number(r.venta), igv = Number(r.igv)
-  const lineas = items.length ? items : [{ descripcion: r.descripcion || 'Servicio', unidad: 'SERVICIO', cantidad: 1, precio_unitario: sub }]
+  const lineas: Item[] = items.length ? items : [{ descripcion: r.descripcion || 'Servicio', unidad: 'SERVICIO', cantidad: 1, precio_unitario: sub }]
+  const dias = lineas.some(it => it.dias != null)
+  // Ítems generales sin monto y sin desglose visible (ej.: suministro vacío) no salen en la cotización
+  const lineasServ = lineas.filter(it => montoItem(it) > 0 || (it.detalle ?? []).some(l => !l.oculto && l.tipo !== 'NOTA' && l.descripcion.trim()) || notaItem(it))
   const venc = r.fecha_comprobante && r.condicion_pago ? addDays(r.fecha_comprobante, condDias(r.condicion_pago)) : null
   const atraso = r.dias_atraso ?? 0
   const pasos: [string, boolean, string][] = [
     ['Cotización enviada', true, fdate(r.fecha)],
     ['Respuesta del cliente', r.estado === 'ACEPTADO' || r.estado === 'RECHAZADO', r.estado === 'RECHAZADO' ? `Rechazada${r.motivo_rechazo ? ' · ' + r.motivo_rechazo : ''}` : r.estado === 'ACEPTADO' ? 'Aceptada' : 'Pendiente'],
     ['Orden de servicio / compra', !!r.orden_servicio, r.orden_servicio || '—'],
+    ['Guías de remisión', !!r.guias_remision, [r.guias_remision, r.transportista].filter(Boolean).join(' · ') || '—'],
     ['Ejecución · partes diarios', !!r.partes, r.partes || '—'],
     ['Conformidad / HES', !!r.hes, r.hes || '—'],
     ['Comprobante', !!r.comprobante || !fact, r.comprobante ? `${r.comprobante} · ${fdate(r.fecha_comprobante)}` : !fact ? 'Libre (sin comprobante)' : '—'],
@@ -64,7 +70,8 @@ export function CotizacionDetalle() {
   const cur = pasos.findIndex(p => !p[1])
   // Los costos se guardan en soles: en cotizaciones en dólares el precio se pasa a soles para comparar
   const subPEN = r.moneda === 'USD' ? sub * (Number(r.tipo_cambio) || 1) : sub
-  const cd = costos.reduce((s, x) => s + Number(x.monto), 0), ga = (cd * Number(r.gastos_adm_pct)) / 100, ut = subPEN - cd - ga
+  // En servicio la utilidad va por renglón: el estimado no suma gastos administrativos
+  const cd = costos.reduce((s, x) => s + Number(x.monto), 0), ga = r.plantilla === 'SERVICIO' ? 0 : (cd * Number(r.gastos_adm_pct)) / 100, ut = subPEN - cd - ga
   const notas = (items ?? []).flatMap(it => (it.detalle ?? []).filter(l => l.nota?.trim()).map(l => ({ grupo: it.descripcion, linea: l.descripcion, nota: l.nota!.trim() })))
   const porRubro = costos.reduce<Record<string, number>>((a, x) => ((a[x.rubro] = (a[x.rubro] || 0) + Number(x.monto)), a), {})
 
@@ -99,19 +106,21 @@ export function CotizacionDetalle() {
           {serv && puntos(r.cliente_brinda).length > 0 && <div className="bloque"><b>{r.cliente} brindará lo siguiente</b><ul>{puntos(r.cliente_brinda).map((p, i) => <li key={i}>{p}</li>)}</ul></div>}
           {serv ? (
             <table className="tserv"><thead><tr><th style={{ width: 44 }}>Ítem</th><th style={{ width: 60 }} className="num">Cant.</th><th>Descripción</th><th className="num" style={{ width: 130 }}>Monto</th></tr></thead>
-              <tbody>{lineas.map((it, i) => (
+              <tbody>{lineasServ.map((it, i) => (
                 <Fragment key={i}>
-                  <tr className="gr"><td>{i + 1}</td><td colSpan={2}><b>{it.descripcion}</b></td><td className="num"><b>{money(Number(it.cantidad) * Number(it.precio_unitario), r.moneda)}</b></td></tr>
-                  {r.mostrar_detalle && (it.detalle ?? []).filter(l => !l.oculto).map((l, j) => l.tipo === 'TEXTO'
+                  <tr className="gr"><td>{i + 1}</td><td colSpan={2}><b>{it.descripcion}</b></td><td className="num"><b>{montoItem(it) ? money(montoItem(it), r.moneda) : ''}</b></td></tr>
+                  {r.mostrar_detalle && (it.detalle ?? []).filter(l => !l.oculto && l.tipo !== 'NOTA').map((l, j) => l.tipo === 'TEXTO'
                     ? <tr key={j} className="ln txt"><td /><td /><td>{l.descripcion.split('\n').map((x, k) => (k === 0 ? <b key={k}>{x}</b> : <span key={k}><br />{x}</span>))}</td><td /></tr>
                     : <tr key={j} className="ln"><td /><td className="num">{l.cant_cliente === 0 ? '' : Number(l.cant_cliente ?? l.cantidad)}</td><td>{l.descripcion}</td><td /></tr>)}
+                  {notaItem(it) && <tr className="ln nota"><td /><td colSpan={3}><b>Nota:</b> {notaItem(it)}</td></tr>}
                 </Fragment>))}
               </tbody></table>
-          ) : <table><thead><tr><th>Ítem</th><th>Descripción</th><th className="num">Cant.</th>{unit && <th className="num">Costo unit.</th>}<th className="num">{unit ? 'Subtotal' : 'Monto'}</th></tr></thead><tbody>
+          ) : <table><thead><tr><th>Ítem</th><th>Descripción</th><th className="num">Cant.</th>{unit && <th className="num">{dias ? 'P. unit.' : 'Costo unit.'}</th>}{dias && <th className="num">Días</th>}<th className="num">{unit ? (dias ? 'Importe' : 'Subtotal') : 'Monto'}</th></tr></thead><tbody>
             {!r.mostrar_detalle
-              ? <tr><td>1</td><td>{r.descripcion || lineas[0].descripcion}</td><td className="num">1</td>{unit && <td className="num">{money(sub, r.moneda)}</td>}<td className="num">{money(sub, r.moneda)}</td></tr>
-              : lineas.map((it, i) => <tr key={i}><td>{i + 1}</td><td>{it.descripcion}</td><td className="num">{Number(it.cantidad)} {it.unidad === 'HORAS' ? 'h' : ''}</td>
-                {unit && <td className="num">{money(Number(it.precio_unitario), r.moneda)}</td>}<td className="num">{money(Number(it.cantidad) * Number(it.precio_unitario), r.moneda)}</td></tr>)}
+              ? <tr><td>1</td><td>{r.descripcion || lineas[0].descripcion}</td><td className="num">1</td>{unit && <td className="num">{money(sub, r.moneda)}</td>}{dias && <td />}<td className="num">{money(sub, r.moneda)}</td></tr>
+              : lineas.map((it, i) => <Fragment key={i}><tr><td>{i + 1}</td><td>{it.descripcion}</td><td className="num">{Number(it.cantidad)} {it.unidad === 'HORAS' ? 'h' : ''}</td>
+                {unit && <td className="num">{money(Number(it.precio_unitario), r.moneda)}</td>}{dias && <td className="num">{it.dias == null ? '' : Number(it.dias)}</td>}<td className="num">{money(montoItem(it), r.moneda)}</td></tr>
+                {notaItem(it) && <tr className="nota-al"><td /><td colSpan={unit ? (dias ? 5 : 4) : (dias ? 4 : 3)}><b>Nota:</b> {notaItem(it)}</td></tr>}</Fragment>)}
           </tbody></table>}
           <div className="totals" style={{ marginTop: 10 }}>
             <span>Sub total</span><b>{money(sub, r.moneda)}</b><span>I.G.V. 18%</span><b>{fact ? money(igv, r.moneda) : 'No aplica'}</b>
@@ -136,7 +145,8 @@ export function CotizacionDetalle() {
           </div></div>
           {costos.length > 0 && <div className="card"><h2>Costeo estimado (interno)</h2><div className="sub" style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '4px 12px' }}>
             {Object.entries(porRubro).map(([k, m]) => <Fragment key={k}><span>{k}</span><b style={{ color: 'var(--ink)', textAlign: 'right' }}>{money(m)}</b></Fragment>)}
-            <span>Gastos administrativos {Number(r.gastos_adm_pct)}%</span><b style={{ color: 'var(--ink)', textAlign: 'right' }}>{money(ga)}</b>
+            {r.plantilla !== 'SERVICIO' && <><span>Gastos administrativos {Number(r.gastos_adm_pct)}%</span><b style={{ color: 'var(--ink)', textAlign: 'right' }}>{money(ga)}</b></>}
+            <span>Precio (sub total{r.moneda === 'USD' ? ' en S/' : ''})</span><b style={{ color: 'var(--ink)', textAlign: 'right' }}>{money(subPEN)}</b>
             <span><b>Utilidad estimada</b></span><b style={{ textAlign: 'right', color: ut < 0 ? 'var(--bad)' : 'var(--ok)' }}>{money(ut)} · {subPEN ? Math.round((ut / subPEN) * 100) : 0}%</b>
           </div></div>}
           {notas.length > 0 && <div className="card"><h2>Notas de proveedores (interno)</h2>
@@ -162,6 +172,7 @@ function Seguimiento({ r, venc, onSave }: { r: Cotizacion; venc: string | null; 
     comprobante: r.comprobante ?? '', fecha_comprobante: r.fecha_comprobante ?? '', estado_detraccion: r.estado_detraccion ?? '',
     estado_pago: r.estado_pago ?? '', fecha_pago: r.fecha_pago ?? '', monto_pagado: r.monto_pagado == null ? '' : String(r.monto_pagado),
     obs_cobro: r.obs_cobro ?? '', obs_comercial: r.obs_comercial ?? '',
+    guias_remision: r.guias_remision ?? '', transportista: r.transportista ?? '',
   })
   const [s, setS] = useState(ini)
   useEffect(() => { setS(ini()) }, [r]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -174,6 +185,7 @@ function Seguimiento({ r, venc, onSave }: { r: Cotizacion; venc: string | null; 
       comprobante: nul(s.comprobante), fecha_comprobante: nul(s.fecha_comprobante),
       estado_detraccion: (nul(s.estado_detraccion) as Cotizacion['estado_detraccion']), estado_pago: (nul(s.estado_pago) as Cotizacion['estado_pago']),
       fecha_pago: nul(s.fecha_pago), monto_pagado: s.monto_pagado === '' ? null : Number(s.monto_pagado), obs_cobro: nul(s.obs_cobro), obs_comercial: nul(s.obs_comercial),
+      guias_remision: nul(s.guias_remision), transportista: nul(s.transportista),
     })
   }
   return (
@@ -182,6 +194,8 @@ function Seguimiento({ r, venc, onSave }: { r: Cotizacion; venc: string | null; 
         <label>N° orden de servicio / compra<input value={s.orden_servicio} onChange={e => set('orden_servicio', e.target.value)} /></label>
         <label>N° partes diarios<input value={s.partes} onChange={e => set('partes', e.target.value)} placeholder="Ej.: 856, 858" /></label>
         <label>N° HES / conformidad<input value={s.hes} onChange={e => set('hes', e.target.value)} /></label>
+        <label>N° guías de remisión<input value={s.guias_remision} onChange={e => set('guias_remision', e.target.value)} placeholder="Ej.: T001-245, T001-246" /></label>
+        <label className="s2">Transportista<input value={s.transportista} onChange={e => set('transportista', e.target.value)} placeholder="Razón social / RUC · placa · conductor" /></label>
         <label>Condición de pago<select value={s.condicion_pago} onChange={e => set('condicion_pago', e.target.value)}><option value="">—</option>{COND_PAGO.map(x => <option key={x}>{x}</option>)}</select></label>
         <label>N° comprobante<input value={s.comprobante} onChange={e => set('comprobante', e.target.value)} placeholder="F001-1855" /></label>
         <label>Fecha de comprobante<input type="date" value={s.fecha_comprobante} onChange={e => set('fecha_comprobante', e.target.value)} /></label>
