@@ -23,7 +23,8 @@ El resto de áreas aparece en el menú como fichas "Fase N" y ya tiene sus tabla
    4. `supabase/migrations/0004_permisos_data_api.sql` — permisos de la Data API.
    5. `supabase/migrations/0005_cotizacion_servicio.sql` — plantilla de servicio (ítems generales con desglose y costeo), opción de ocultar el costo unitario y firma de gerencia.
    6. `supabase/migrations/0006_clientes_contacto.sql` — clientes empresa o persona natural (DNI), teléfono y correo por separado.
-   7. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
+   7. `supabase/migrations/0007_ejecucion_servicio.sql` — costos reales del servicio (cuadro de utilidad) e informe final con fotos (bucket `informes` en Storage).
+   8. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
 
    > Con la CLI: `supabase link --project-ref <ref>` y luego `supabase db push` (migraciones). El seed se ejecuta aparte en el SQL Editor.
 

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePageHead, useUi } from '../components/Layout'
 import { PillEstado } from '../components/Pills'
+import { Firma, Membrete, PieDoc } from '../components/Membrete'
 import { supabase } from '../lib/supabase'
 import { ok, useQuery } from '../lib/useQuery'
 import { useAuth } from '../lib/auth'
@@ -13,7 +14,8 @@ export function CotizacionDetalle() {
   const { id } = useParams()
   const nav = useNavigate()
   const { toast } = useUi()
-  const { puedeEditar } = useAuth()
+  const { puedeEditar, perfil } = useAuth()
+  const puedeEjec = !!perfil && ['gerencia', 'administracion', 'operaciones'].includes(perfil.rol)
   const q = useQuery(async () => {
     const [c, it, co, em] = await Promise.all([
       supabase.from('v_cotizaciones').select('*').eq('id', id!).single(),
@@ -76,21 +78,13 @@ export function CotizacionDetalle() {
         {puedeEditar && r.estado !== 'RECHAZADO' && r.estado !== 'REEMPLAZADA' && <button className="btn sm" onClick={() => setRechazo(MOTIVOS_RECHAZO[0])}>Marcar rechazada</button>}
         {puedeEditar && <button className="btn sm" onClick={() => nav(`/cotizaciones/${r.id}/editar`)}>Editar</button>}
         {puedeEditar && r.estado !== 'REEMPLAZADA' && <button className="btn sm" onClick={() => nav(`/cotizaciones/${r.id}/version`)}>Nueva versión</button>}
+        {puedeEjec && r.estado === 'ACEPTADO' && <button className="btn sm" onClick={() => nav(`/cotizaciones/${r.id}/costos`)}>Costos reales</button>}
+        {r.estado === 'ACEPTADO' && <button className="btn sm" onClick={() => nav(`/cotizaciones/${r.id}/informe`)}>Informe final</button>}
         <button className="btn sm" onClick={() => window.print()}>Imprimir / PDF</button>
       </div>
       <div className="grid2">
         <div className="doc">
-          {/* Membrete: logo · datos de la empresa · certificación */}
-          <div className="dh">
-            <img className="logo" src="/logo.png" alt="MARC" />
-            <div className="dh-emp">
-              <b>{empresa?.razon_social}</b>
-              {empresa?.ruc && <span>RUC-{empresa.ruc}</span>}
-              {empresa?.telefono && <span>Cel. {empresa.telefono}</span>}
-              {empresa?.correo && <span>{empresa.correo}</span>}
-            </div>
-            {empresa?.certificacion_img ? <img className="cert" src={empresa.certificacion_img} alt="Certificación" /> : <span />}
-          </div>
+          <Membrete empresa={empresa} />
           <h1 className="doc-tit">COTIZACIÓN N.º {r.numero}</h1>
           <div className="meta">
             <span>Señores:</span><b>{r.cliente}</b><span>Fecha:</span><b>{fdate(r.fecha)}</b>
@@ -122,16 +116,8 @@ export function CotizacionDetalle() {
           </div>
           <p style={{ whiteSpace: 'pre-line', marginTop: 14, fontSize: 12 }}><b>CONDICIONES COMERCIALES</b>{'\n'}{r.condiciones || COND_DEF}</p>
           {(empresa?.cuenta_soles || empresa?.cuenta_detraccion) && <p style={{ fontSize: 12 }}><b>DATOS BANCARIOS</b><br />{empresa?.cuenta_soles}<br />{empresa?.cuenta_detraccion}</p>}
-          {r.con_firma && <div className="firma">
-            <span>Atentamente,</span>
-            {empresa?.firma_img ? <img src={empresa.firma_img} alt="Firma" /> : <div className="firma-linea" />}
-            {empresa?.firma_nombre && <b>{empresa.firma_nombre}</b>}
-            {empresa?.firma_cargo && <span>{empresa.firma_cargo}</span>}
-          </div>}
-          {(empresa?.direccion || empresa?.telefono || empresa?.correo) && <div className="doc-pie">
-            {empresa?.direccion && <span>{empresa.direccion}{empresa?.telefono ? ` · Tel. ${empresa.telefono}` : ''}</span>}
-            {empresa?.correo && <span>Correo electrónico: <b>{empresa.correo}</b></span>}
-          </div>}
+          {r.con_firma && <Firma empresa={empresa} />}
+          <PieDoc empresa={empresa} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="card"><h2>Seguimiento del servicio</h2><div className="steps">

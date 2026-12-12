@@ -292,3 +292,53 @@ td.num,th.num{text-align:right;white-space:nowrap}
 @media (max-width:700px){.seg{grid-template-columns:1fr}}
 .seg.sm{margin-bottom:4px}.seg.sm button{padding:8px 10px}
 .modal .card{max-height:92vh;overflow:auto}
+
+/* Costos reales (cuadro de utilidad) */
+.cr-cab{display:grid;grid-template-columns:1fr 2fr 1fr;gap:16px}
+.cr-cab>div{display:flex;flex-direction:column;gap:2px}
+.cr-t input,.cr-t select{min-width:0}
+.cr-t tfoot td{border-top:2px solid var(--line);padding-top:8px}
+.cr-res .cr-grid{display:grid;grid-template-columns:1fr auto;gap:6px 24px;max-width:640px;margin-left:auto;font-size:14px}
+.cr-res .cr-grid>b{text-align:right}
+.cr-res .cr-grid input{width:64px;display:inline-block;margin:0 4px;text-align:right;padding:4px 6px}
+.cr-res .cr-grid .sep{border-top:1px solid var(--line);padding-top:6px}
+.cr-res .big{font-size:18px}
+span.only-print,h1.only-print{display:none}
+@media print{
+  span.only-print{display:inline}h1.only-print{display:block}
+  .cr-sec,.cr-res,.cr-cab{box-shadow:none;border:1px solid #ccd;padding:10px 12px;margin-bottom:10px}
+  .cr-res{break-inside:avoid}
+  .cr-sec .sub{display:none}
+  .cr-t th,.cr-t td{padding:3px 6px!important;font-size:10.5px}
+  .cr-tit{font:700 16px "Montserrat",Arial,sans-serif;color:#14213D;margin:0 0 8px}
+}
+
+/* Informe final del servicio */
+.inf-dia{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:var(--bg)}
+.inf-dia-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.inf-dia-h input{width:170px}
+.inf-fotos-ed{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.inf-fotos-ed figure{margin:0;width:180px;position:relative;display:flex;flex-direction:column;gap:4px}
+.inf-fotos-ed img,.inf-sin{width:180px;height:130px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--muted)}
+.inf-fotos-ed figure button{position:absolute;top:4px;right:4px;background:#fff}
+.inf-fotos-ed input{font-size:12px;padding:4px 6px}
+.inf-add{width:180px;height:130px;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--brand);font-weight:600;font-size:13px}
+.inf-doc{font-size:13.5px;line-height:1.5}
+.inf-doc .doc-tit{font-style:normal;font-family:Arial,sans-serif;color:#1D3F7A;font-size:17px;margin:14px 30px 18px}
+.inf-p{text-align:justify;margin:0 0 10px}
+.inf-h{color:#1D3F7A;font-size:13.5px;margin:18px 0 8px}
+.inf-sec{margin:14px 0}
+.inf-sec h4,.inf-sec .inf-ul{break-after:avoid}
+.inf-sec h4{color:#14213D;margin:0 0 6px;font-size:13.5px}
+.inf-ul{margin:0 0 10px;padding-left:22px;list-style:none}
+.inf-ul li{position:relative;margin:3px 0;text-align:justify}
+.inf-ul li::before{content:"✓";position:absolute;left:-18px;color:#14213D}
+.inf-fotos{display:grid;gap:12px;justify-items:center;margin:8px 0}
+.inf-fotos.n2{grid-template-columns:1fr 1fr}
+.inf-fotos figure{margin:0;break-inside:avoid;text-align:center}
+.inf-fotos img{max-width:100%;max-height:330px;border:2px solid #14213D;display:block}
+.inf-fotos.n1 img{max-height:420px}
+.inf-fotos figcaption{font-size:11.5px;color:#5B6678;margin-top:3px}
+.inf-cierre{margin-top:16px;font-weight:600}
+.inf-dia-h .grow{flex:1}
+.inf-fotos-ed figure button{background:#fff!important;box-shadow:0 1px 4px rgba(0,0,0,.25)}

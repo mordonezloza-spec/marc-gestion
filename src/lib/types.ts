@@ -36,7 +36,7 @@ export interface Cotizacion {
   plantilla: Plantilla; asunto: string | null; descripcion_trabajo: string | null; cliente_brinda: string | null
   mostrar_precio_unit: boolean; con_firma: boolean
   subtotal: number; total_libre: number; detraccion_pct: number; detraccion_monto: number
-  condiciones: string | null; gastos_adm_pct: number
+  condiciones: string | null; gastos_adm_pct: number; gastos_adm_real_pct?: number
   estado: EstadoCot; motivo_rechazo: string | null; obs_comercial: string | null
   version_de: string | null; reemplazada_por: string | null
   orden_servicio: string | null; partes: string | null; hes: string | null; condicion_pago: string | null
@@ -55,3 +55,14 @@ export interface Item {
   detalle?: Linea[]; utilidad_pct?: number | null; costo_en_soles?: boolean
 }
 export interface Costo { id?: string; rubro: string; detalle: string | null; monto: number }
+
+/** Costo real del servicio (cuadro de utilidad). monto = cantidad × costo_unitario + costo_he (lo calcula la base). */
+export type RubroReal = 'PERSONAL' | 'MATERIALES' | 'MAQUINARIA' | 'OTROS'
+export interface CostoReal {
+  id?: string; cotizacion_id?: string; rubro: RubroReal; fecha: string | null; descripcion: string; cargo: string | null
+  ruc: string | null; comprobante: string | null; numero: string | null; proveedor: string | null
+  cantidad: number; costo_unitario: number; horas_extra: number; costo_he: number; monto?: number; orden?: number
+}
+export interface Informe { cotizacion_id: string; titulo: string | null; introduccion: string | null; cierre: string | null }
+export interface InformeDia { id: string; cotizacion_id: string; fecha: string | null; descripcion: string | null; orden: number }
+export interface InformeFoto { id: string; dia_id: string; cotizacion_id: string; ruta: string; pie: string | null; orden: number }

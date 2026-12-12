@@ -7,6 +7,8 @@ import { Login } from './pages/Login'
 import { Inicio } from './pages/Inicio'
 import { Cotizaciones } from './pages/Cotizaciones'
 import { CotizacionForm } from './pages/CotizacionForm'
+import { CostosReales } from './pages/CostosReales'
+import { InformeFinal } from './pages/InformeFinal'
 import { CotizacionDetalle } from './pages/CotizacionDetalle'
 import { Clientes } from './pages/Clientes'
 import { Tarifario } from './pages/Tarifario'
@@ -45,6 +47,8 @@ export default function App() {
         <Route path="/cotizaciones/:id" element={<CotizacionDetalle />} />
         <Route path="/cotizaciones/:id/editar" element={<CotizacionForm modo="editar" />} />
         <Route path="/cotizaciones/:id/version" element={<CotizacionForm modo="version" />} />
+        <Route path="/cotizaciones/:id/costos" element={<CostosReales />} />
+        <Route path="/cotizaciones/:id/informe" element={<InformeFinal />} />
         <Route path="/clientes" element={<Clientes />} />
         <Route path="/tarifario" element={<Tarifario />} />
         <Route path="/ajustes" element={<Ajustes />} />

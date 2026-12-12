@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePageHead, useUi } from '../components/Layout'
+import { NumInput } from '../components/NumInput'
 import { supabase } from '../lib/supabase'
 import { traerTodo } from '../lib/data'
 import { ok, useQuery } from '../lib/useQuery'
@@ -287,8 +288,10 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                 </div>
                 <div className="grupo-f">
                   <span className="grow" />
-                  <label className="inl"><b>Costo total al cliente</b><input type="number" step="0.01" value={g.auto ? sg.toFixed(2) : g.precio_unitario}
-                    onChange={e => setGrupo(gi, { auto: false, precio_unitario: Number(e.target.value) || 0 })} /></label>
+                  <label className="inl"><b>Costo total al cliente</b><NumInput value={g.auto ? sg : g.precio_unitario} aria-label="Costo total al cliente"
+                    onValue={v => setGrupo(gi, { auto: false, precio_unitario: Number(v) || 0 })} /></label>
+                  <button type="button" className="btn sm ghost" title="Sube el precio a la decena siguiente (ej.: 2,948.59 → 2,950.00)"
+                    onClick={() => setGrupo(gi, { auto: false, precio_unitario: Math.ceil(precioG(g) / 10) * 10 })}>Redondear</button>
                   {!g.auto && <button type="button" className="btn sm ghost" onClick={() => setGrupo(gi, { auto: true })} title="Volver al precio sugerido">↺ sugerido</button>}
                 </div>
               </div>)
