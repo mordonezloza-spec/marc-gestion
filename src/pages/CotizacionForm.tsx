@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePageHead, useUi } from '../components/Layout'
 import { supabase } from '../lib/supabase'
@@ -107,6 +107,9 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const aSoles = (g: Grupo, c: number) => (usd && !g.costo_en_soles ? c * tc : c)
   const sugerido = (g: Grupo) => Math.round(g.detalle.reduce((s, l) => s + aMoneda(g, costoLinea(l)) * (1 + n(l.utilidad_pct) / 100), 0) * 100) / 100
   const precioG = (g: Grupo) => (g.auto ? sugerido(g) : n(g.precio_unitario))
+  const costoMon = (g: Grupo) => g.detalle.reduce((s, l) => s + aMoneda(g, costoLinea(l)), 0)
+  const [notasAbiertas, setNotasAbiertas] = useState<Set<string>>(new Set())
+  const alternarNota = (k: string) => setNotasAbiertas(s => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })
   const sub = serv ? grupos.reduce((s, g) => s + precioG(g), 0) : items.reduce((s, it) => s + n(it.cantidad) * n(it.precio_unitario), 0)
   const costoServ = grupos.reduce((s, g) => s + aSoles(g, costoGrupo(g)), 0) // en S/
   const igv = fact ? sub * 0.18 : 0, tot = sub + igv
@@ -131,7 +134,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
 
   const setGrupo = (gi: number, cambios: Partial<Grupo>) => setGrupos(gs => gs.map((g, j) => (j === gi ? { ...g, ...cambios } : g)))
   const setLinea = (gi: number, li: number, k: keyof Linea, v: string) => setGrupos(gs => gs.map((g, j) => j !== gi ? g
-    : { ...g, detalle: g.detalle.map((l, m) => (m === li ? { ...l, [k]: k === 'descripcion' ? v : Number(v) || 0 } : l)) }))
+    : { ...g, detalle: g.detalle.map((l, m) => (m === li ? { ...l, [k]: k === 'descripcion' || k === 'nota' ? v : Number(v) || 0 } : l)) }))
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault(); setError(null)
@@ -195,7 +198,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
       <div className="card"><h2>3 · Servicio</h2>
         <div className="seg" role="group" aria-label="Plantilla de cotización">
           {([['ALQUILER', 'Alquiler', 'Ítems con cantidad × tarifa (horas, días, viajes)'], ['SERVICIO', 'Servicio / proyecto', 'Ítems generales con su desglose, descripción del trabajo y costeo']] as const).map(([k, t, d]) =>
-            <button key={k} type="button" className={f.plantilla === k ? 'on' : ''} onClick={() => set('plantilla', k)}><b>{t}</b><span>{d}</span></button>)}
+            <button key={k} type="button" className={f.plantilla === k ? 'on' : ''} onClick={() => setF(s => ({ ...s, plantilla: k, gastos_adm_pct: k === 'SERVICIO' && s.gastos_adm_pct === 10 ? 0 : k === 'ALQUILER' && s.gastos_adm_pct === 0 ? 10 : s.gastos_adm_pct }))}><b>{t}</b><span>{d}</span></button>)}
         </div>
         <div className="form">
         {serv && <>
@@ -227,6 +230,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
           <datalist id="gruposList">{GRUPOS_SERVICIO.map(g => <option key={g} value={g} />)}</datalist>
           {grupos.map((g, gi) => {
             const c = costoGrupo(g), sg = sugerido(g), mc = enSoles(g) ? 'PEN' : 'USD'
+            const cm = costoMon(g), pv = precioG(g), ug = pv - cm
             return (
               <div key={gi} className="grupo">
                 <div className="grupo-h">
@@ -238,9 +242,10 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                 </div>
                 <div className="tw"><table>
                   <thead><tr><th className="num" style={{ width: 74 }}>Cant.</th><th>Descripción (sale en la cotización)</th><th className="num" style={{ width: 90 }} title="Días, viajes o veces que se repite">Días / veces</th>
-                    <th className="num" style={{ width: 110 }}>Costo unit.</th><th className="num" style={{ width: 80 }}>Util. %</th><th className="num" style={{ width: 110 }}>Costo</th><th style={{ width: 60 }} title="Si se desmarca, el renglón solo cuenta para el costo y no sale en la cotización">¿Sale?</th><th style={{ width: 40 }} /></tr></thead>
+                    <th className="num" style={{ width: 110 }}>Costo unit.</th><th className="num" style={{ width: 80 }}>Util. %</th><th className="num" style={{ width: 110 }}>Costo</th><th style={{ width: 60 }} title="Si se desmarca, el renglón solo cuenta para el costo y no sale en la cotización">¿Sale?</th><th style={{ width: 84 }} /></tr></thead>
                   <tbody>{g.detalle.map((l, li) => (
-                    <tr key={li} className={l.oculto ? 'oculto' : ''}>
+                    <Fragment key={li}>
+                    <tr className={l.oculto ? 'oculto' : ''}>
                       <td><input type="number" style={{ textAlign: 'right' }} value={l.cantidad} onChange={e => setLinea(gi, li, 'cantidad', e.target.value)} aria-label="Cantidad" /></td>
                       <td><input value={l.descripcion} onChange={e => setLinea(gi, li, 'descripcion', e.target.value)} placeholder="Ej.: SUPERVISOR SSOMA" aria-label="Descripción" /></td>
                       <td><input type="number" style={{ textAlign: 'right' }} value={l.veces} onChange={e => setLinea(gi, li, 'veces', e.target.value)} aria-label="Días o veces" /></td>
@@ -249,17 +254,31 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                       <td className="num">{money(costoLinea(l), mc)}</td>
                       <td style={{ textAlign: 'center' }}><input type="checkbox" style={{ width: 'auto' }} checked={!l.oculto} aria-label="Sale en la cotización"
                         onChange={e => setGrupo(gi, { detalle: g.detalle.map((x, m) => (m === li ? { ...x, oculto: !e.target.checked } : x)) })} /></td>
-                      <td><button type="button" className="btn sm ghost danger" onClick={() => setGrupo(gi, { detalle: g.detalle.filter((_, m) => m !== li) })} aria-label="Quitar renglón">✕</button></td>
-                    </tr>))}</tbody>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <button type="button" className={`btn sm ghost nota-btn${l.nota?.trim() ? ' con' : ''}`} onClick={() => alternarNota(`${gi}-${li}`)}
+                          title={l.nota?.trim() ? l.nota : 'Nota interna (proveedores, cotizaciones recibidas…)'} aria-label="Nota interna">✎</button>
+                        <button type="button" className="btn sm ghost danger" onClick={() => setGrupo(gi, { detalle: g.detalle.filter((_, m) => m !== li) })} aria-label="Quitar renglón">✕</button>
+                      </td>
+                    </tr>
+                    {notasAbiertas.has(`${gi}-${li}`) && <tr className="nota-row"><td /><td colSpan={7}>
+                      <textarea rows={3} value={l.nota ?? ''} autoFocus onChange={e => setLinea(gi, li, 'nota', e.target.value)}
+                        placeholder={'Nota interna, no sale en la cotización. Ej.:\nROGELIO: S/ 1,204.60 inc. IGV\nSOLUTIONS: S/ 928.00 inc. IGV'} aria-label="Nota interna del renglón" />
+                    </td></tr>}
+                    </Fragment>))}</tbody>
                 </table></div>
                 <div className="grupo-f">
                   <button type="button" className="btn sm" onClick={() => setGrupo(gi, { detalle: [...g.detalle, lineaVacia(g.utilidad_pct)] })}>+ Renglón</button>
                   <label className="inl" title="Cambia la utilidad de todos los renglones de este ítem">Utilidad % del ítem<input type="number" style={{ width: '70px' }} value={g.utilidad_pct}
                     onChange={e => { const u = Number(e.target.value) || 0; setGrupo(gi, { utilidad_pct: u, detalle: g.detalle.map(l => ({ ...l, utilidad_pct: u })) }) }} /></label>
+                </div>
+                <div className="grupo-tot">
+                  <span>Sub total (costo)</span><b>{money(c, mc)}{usd && g.costo_en_soles ? <span className="sub"> = {money(cm, 'USD')}</span> : null}</b>
+                  <span>Utilidad{cm ? ` (${(Math.round((ug / cm) * 1000) / 10).toLocaleString('es-PE')}%)` : ''}</span><b style={{ color: ug < 0 ? 'var(--bad)' : 'var(--ok)' }}>{money(ug, f.moneda)}</b>
+                  {!g.auto && <><span>Sugerido (costo + utilidad de los renglones)</span><b>{money(sg, f.moneda)}</b></>}
+                </div>
+                <div className="grupo-f">
                   <span className="grow" />
-                  <span className="sub">Costo <b>{money(c, mc)}</b>{usd && g.costo_en_soles ? <> = <b>{money(c / tc, 'USD')}</b></> : null}</span>
-                  <span className="sub">Sugerido <b>{money(sg, f.moneda)}</b></span>
-                  <label className="inl">Precio al cliente<input type="number" step="0.01" value={g.auto ? sg : g.precio_unitario}
+                  <label className="inl"><b>Costo total al cliente</b><input type="number" step="0.01" value={g.auto ? sg.toFixed(2) : g.precio_unitario}
                     onChange={e => setGrupo(gi, { auto: false, precio_unitario: Number(e.target.value) || 0 })} /></label>
                   {!g.auto && <button type="button" className="btn sm ghost" onClick={() => setGrupo(gi, { auto: true })} title="Volver al precio sugerido">↺ sugerido</button>}
                 </div>

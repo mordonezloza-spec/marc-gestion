@@ -60,7 +60,10 @@ export function CotizacionDetalle() {
       : venc ? `Vence ${fdate(venc)}${atraso > 0 ? ` · ${atraso} días vencida` : ''}` : (r.estado_pago || '—')],
   ]
   const cur = pasos.findIndex(p => !p[1])
-  const cd = costos.reduce((s, x) => s + Number(x.monto), 0), ga = (cd * Number(r.gastos_adm_pct)) / 100, ut = sub - cd - ga
+  // Los costos se guardan en soles: en cotizaciones en dólares el precio se pasa a soles para comparar
+  const subPEN = r.moneda === 'USD' ? sub * (Number(r.tipo_cambio) || 1) : sub
+  const cd = costos.reduce((s, x) => s + Number(x.monto), 0), ga = (cd * Number(r.gastos_adm_pct)) / 100, ut = subPEN - cd - ga
+  const notas = (items ?? []).flatMap(it => (it.detalle ?? []).filter(l => l.nota?.trim()).map(l => ({ grupo: it.descripcion, linea: l.descripcion, nota: l.nota!.trim() })))
   const porRubro = costos.reduce<Record<string, number>>((a, x) => ((a[x.rubro] = (a[x.rubro] || 0) + Number(x.monto)), a), {})
 
   return (
@@ -139,8 +142,11 @@ export function CotizacionDetalle() {
           {costos.length > 0 && <div className="card"><h2>Costeo estimado (interno)</h2><div className="sub" style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '4px 12px' }}>
             {Object.entries(porRubro).map(([k, m]) => <Fragment key={k}><span>{k}</span><b style={{ color: 'var(--ink)', textAlign: 'right' }}>{money(m)}</b></Fragment>)}
             <span>Gastos administrativos {Number(r.gastos_adm_pct)}%</span><b style={{ color: 'var(--ink)', textAlign: 'right' }}>{money(ga)}</b>
-            <span><b>Utilidad estimada</b></span><b style={{ textAlign: 'right', color: ut < 0 ? 'var(--bad)' : 'var(--ok)' }}>{money(ut)} · {sub ? Math.round((ut / sub) * 100) : 0}%</b>
+            <span><b>Utilidad estimada</b></span><b style={{ textAlign: 'right', color: ut < 0 ? 'var(--bad)' : 'var(--ok)' }}>{money(ut)} · {subPEN ? Math.round((ut / subPEN) * 100) : 0}%</b>
           </div></div>}
+          {notas.length > 0 && <div className="card"><h2>Notas de proveedores (interno)</h2>
+            {notas.map((x, i) => <div key={i} className="nota-int"><b>{x.linea || x.grupo}</b><span className="sub">{x.grupo}</span><p>{x.nota}</p></div>)}
+          </div>}
         </div>
       </div>
       {puedeEditar && <Seguimiento r={r} venc={venc} onSave={c => actualizar(c, 'Seguimiento guardado')} />}

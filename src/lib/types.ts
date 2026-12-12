@@ -47,8 +47,8 @@ export interface Cotizacion {
 }
 
 export type Plantilla = 'ALQUILER' | 'SERVICIO'
-/** Renglón del desglose de un ítem general. Costo = cantidad × veces × costo_unitario; precio = costo × (1 + utilidad). oculto = solo para el costeo, no sale en la cotización. */
-export interface Linea { cantidad: number; descripcion: string; veces: number; costo_unitario: number; utilidad_pct: number; oculto?: boolean }
+/** Renglón del desglose de un ítem general. Costo = cantidad × veces × costo_unitario; precio = costo × (1 + utilidad). oculto = solo para el costeo, no sale en la cotización. nota = comentario interno (proveedores). */
+export interface Linea { cantidad: number; descripcion: string; veces: number; costo_unitario: number; utilidad_pct: number; oculto?: boolean; nota?: string }
 export interface Item {
   id?: string; descripcion: string; unidad: string; cantidad: number; precio_unitario: number
   detalle?: Linea[]; utilidad_pct?: number | null; costo_en_soles?: boolean
