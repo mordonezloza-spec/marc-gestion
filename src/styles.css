@@ -189,8 +189,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .step.cur i{border-color:var(--orange);color:var(--orange-ink)}
 .step b{font-weight:600}
 .doc{background:#fff;color:#14213D;border:1px solid var(--line);border-radius:12px;padding:24px;font-size:13px;box-shadow:var(--shadow)}
-.doc .dh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px solid #F39200;padding-bottom:12px;margin-bottom:14px}
-.doc .dh img{width:170px;height:auto;display:block}
+.doc .dh{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;border-bottom:2px solid #14213D;padding-bottom:10px;margin-bottom:10px}
+.doc .dh img.logo{width:190px;height:auto;display:block}
 .doc .dh .no{font:700 18px/1.2 "Montserrat",Arial,sans-serif;color:#004F9E}
 .doc table th{background:#004F9E;color:#fff;border:0}
 .doc table td{border-bottom:1px solid #E3E8F0;color:#14213D}
@@ -232,7 +232,12 @@ td.num,th.num{text-align:right;white-space:nowrap}
 
 /* Impresión: solo el documento de la cotización (Guardar como PDF) */
 /* Documento: servicio, firma y certificación */
-.doc .dh img.cert{height:58px;width:auto}
+.doc .dh img.cert{height:70px;width:auto;display:block}
+.doc .dh-emp{display:flex;flex-direction:column;gap:1px;color:#1D3F7A;font-size:12px;font-weight:600;line-height:1.35}
+.doc .dh-emp b{font:700 14px/1.25 "Montserrat",Arial,sans-serif;color:#1D3F7A;letter-spacing:.2px}
+.doc .doc-tit{font:700 italic 17px/1.2 "Montserrat",Arial,sans-serif;color:#14213D;text-align:center;margin:4px 0 12px;text-decoration:underline;text-underline-offset:4px}
+.doc .doc-pie{margin-top:22px;padding-top:8px;border-top:2px solid #1D3F7A;text-align:center;color:#1D3F7A;font-size:11.5px;font-style:italic;display:flex;flex-direction:column;gap:2px;break-inside:avoid}
+@page{size:A4;margin:12mm 12mm 14mm}
 .doc .bloque{margin:8px 0 12px}
 .doc .bloque>b{display:block;color:#004F9E;margin-bottom:4px}
 .doc .bloque ul{margin:0;padding-left:20px}

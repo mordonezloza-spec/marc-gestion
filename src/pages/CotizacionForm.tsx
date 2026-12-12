@@ -13,7 +13,13 @@ type Modo = 'nueva' | 'editar' | 'version'
 /** Ítem general de una cotización de servicio. auto = el precio sigue al sugerido (costo + utilidad). */
 type Grupo = { descripcion: string; detalle: Linea[]; utilidad_pct: number; costo_en_soles: boolean; precio_unitario: number; auto: boolean }
 const lineaVacia = (u = 0): Linea => ({ cantidad: 1, descripcion: '', veces: 1, costo_unitario: 0, utilidad_pct: u })
-const grupoNuevo = (g = ''): Grupo => ({ descripcion: g, detalle: [lineaVacia(UTIL_DEF(g))], utilidad_pct: UTIL_DEF(g), costo_en_soles: true, precio_unitario: 0, auto: true })
+// Cantidad que ve el cliente: personal y máquinas suelen ir con 1 (los días son internos); suministros con su cantidad real
+type CantCli = 'REAL' | 'UNO' | 'NINGUNA'
+const CANT_DEF = (g: string): CantCli => (/PERSONAL|ALQUILER|MAQUIN/i.test(g) ? 'UNO' : 'REAL')
+const cantVal = (m: CantCli) => (m === 'UNO' ? 1 : m === 'NINGUNA' ? 0 : null)
+const modoCant = (g: Grupo): CantCli => { const v = g.detalle[0]?.cant_cliente; return v === 1 ? 'UNO' : v === 0 ? 'NINGUNA' : 'REAL' }
+const lineaEn = (l: Linea, m: CantCli): Linea => ({ ...l, cant_cliente: cantVal(m) })
+const grupoNuevo = (g = ''): Grupo => ({ descripcion: g, detalle: [lineaEn(lineaVacia(UTIL_DEF(g)), CANT_DEF(g))], utilidad_pct: UTIL_DEF(g), costo_en_soles: true, precio_unitario: 0, auto: true })
 const costoLinea = (l: Linea) => n(l.cantidad) * n(l.veces) * n(l.costo_unitario)
 const costoGrupo = (g: Grupo) => g.detalle.reduce((s, l) => s + costoLinea(l), 0)
 
@@ -236,6 +242,9 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                 <div className="grupo-h">
                   <span className="grupo-n">{gi + 1}</span>
                   <input list="gruposList" value={g.descripcion} onChange={e => setGrupo(gi, { descripcion: e.target.value })} placeholder="Ítem general (ej.: PERSONAL)" aria-label={`Ítem general ${gi + 1}`} />
+                  <select style={{ width: 175 }} value={modoCant(g)} title="Cantidad que aparece en la cotización del cliente" aria-label="Cantidad que ve el cliente"
+                    onChange={e => setGrupo(gi, { detalle: g.detalle.map(l => lineaEn(l, e.target.value as CantCli)) })}>
+                    <option value="REAL">Cliente: cant. real</option><option value="UNO">Cliente: cant. 1</option><option value="NINGUNA">Cliente: sin cant.</option></select>
                   {usd && <select style={{ width: 150 }} value={g.costo_en_soles ? 'PEN' : 'USD'} onChange={e => setGrupo(gi, { costo_en_soles: e.target.value === 'PEN' })} aria-label="Moneda de los costos">
                     <option value="PEN">Costos en S/</option><option value="USD">Costos en US$</option></select>}
                   <button type="button" className="btn sm ghost danger" onClick={() => setGrupos(gs => gs.filter((_, j) => j !== gi))} aria-label="Quitar ítem general">✕</button>
@@ -267,7 +276,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                     </Fragment>))}</tbody>
                 </table></div>
                 <div className="grupo-f">
-                  <button type="button" className="btn sm" onClick={() => setGrupo(gi, { detalle: [...g.detalle, lineaVacia(g.utilidad_pct)] })}>+ Renglón</button>
+                  <button type="button" className="btn sm" onClick={() => setGrupo(gi, { detalle: [...g.detalle, lineaEn(lineaVacia(g.utilidad_pct), modoCant(g))] })}>+ Renglón</button>
                   <label className="inl" title="Cambia la utilidad de todos los renglones de este ítem">Utilidad % del ítem<input type="number" style={{ width: '70px' }} value={g.utilidad_pct}
                     onChange={e => { const u = Number(e.target.value) || 0; setGrupo(gi, { utilidad_pct: u, detalle: g.detalle.map(l => ({ ...l, utilidad_pct: u })) }) }} /></label>
                 </div>

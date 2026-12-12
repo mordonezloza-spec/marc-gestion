@@ -80,16 +80,18 @@ export function CotizacionDetalle() {
       </div>
       <div className="grid2">
         <div className="doc">
+          {/* Membrete: logo · datos de la empresa · certificación */}
           <div className="dh">
-            <div><img src="/logo.png" alt="MARC" />
-              <div style={{ color: '#5B6678', marginTop: 6 }}>RUC {empresa?.ruc} · {empresa?.direccion}</div>
-              {(empresa?.telefono || empresa?.correo) && <div style={{ color: '#5B6678' }}>{[empresa?.telefono && `Cel. ${empresa.telefono}`, empresa?.correo].filter(Boolean).join(' · ')}</div>}
+            <img className="logo" src="/logo.png" alt="MARC" />
+            <div className="dh-emp">
+              <b>{empresa?.razon_social}</b>
+              {empresa?.ruc && <span>RUC-{empresa.ruc}</span>}
+              {empresa?.telefono && <span>Cel. {empresa.telefono}</span>}
+              {empresa?.correo && <span>{empresa.correo}</span>}
             </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14 }}>
-              <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><div style={{ color: '#5B6678', fontWeight: 600, fontSize: 11, letterSpacing: '.5px' }}>COTIZACIÓN N°</div><b className="no">{r.numero}</b></div>
-              {empresa?.certificacion_img && <img className="cert" src={empresa.certificacion_img} alt="Certificación" />}
-            </div>
+            {empresa?.certificacion_img ? <img className="cert" src={empresa.certificacion_img} alt="Certificación" /> : <span />}
           </div>
+          <h1 className="doc-tit">COTIZACIÓN N.º {r.numero}</h1>
           <div className="meta">
             <span>Señores:</span><b>{r.cliente}</b><span>Fecha:</span><b>{fdate(r.fecha)}</b>
             <span>Atención:</span><span style={{ color: '#14213D' }}>{r.contacto || '—'}{(r.telefono || r.correo) && <span style={{ color: '#5B6678' }}> · {[r.telefono, r.correo].filter(Boolean).join(' · ')}</span>}</span><span>Validez:</span><b>{r.validez_dias} días</b>
@@ -105,7 +107,7 @@ export function CotizacionDetalle() {
               <tbody>{lineas.map((it, i) => (
                 <Fragment key={i}>
                   <tr className="gr"><td>{i + 1}</td><td colSpan={2}><b>{it.descripcion}</b></td><td className="num"><b>{money(Number(it.cantidad) * Number(it.precio_unitario), r.moneda)}</b></td></tr>
-                  {r.mostrar_detalle && (it.detalle ?? []).filter(l => !l.oculto).map((l, j) => <tr key={j} className="ln"><td /><td className="num">{Number(l.cantidad)}</td><td>{l.descripcion}</td><td /></tr>)}
+                  {r.mostrar_detalle && (it.detalle ?? []).filter(l => !l.oculto).map((l, j) => <tr key={j} className="ln"><td /><td className="num">{l.cant_cliente === 0 ? '' : Number(l.cant_cliente ?? l.cantidad)}</td><td>{l.descripcion}</td><td /></tr>)}
                 </Fragment>))}
               </tbody></table>
           ) : <table><thead><tr><th>Ítem</th><th>Descripción</th><th className="num">Cant.</th>{unit && <th className="num">Costo unit.</th>}<th className="num">{unit ? 'Subtotal' : 'Monto'}</th></tr></thead><tbody>
@@ -125,6 +127,10 @@ export function CotizacionDetalle() {
             {empresa?.firma_img ? <img src={empresa.firma_img} alt="Firma" /> : <div className="firma-linea" />}
             {empresa?.firma_nombre && <b>{empresa.firma_nombre}</b>}
             {empresa?.firma_cargo && <span>{empresa.firma_cargo}</span>}
+          </div>}
+          {(empresa?.direccion || empresa?.telefono || empresa?.correo) && <div className="doc-pie">
+            {empresa?.direccion && <span>{empresa.direccion}{empresa?.telefono ? ` · Tel. ${empresa.telefono}` : ''}</span>}
+            {empresa?.correo && <span>Correo electrónico: <b>{empresa.correo}</b></span>}
           </div>}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
