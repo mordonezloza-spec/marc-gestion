@@ -12,7 +12,7 @@ const BUCKET = 'informes'
 const INTRO_DEF = (serv: string) =>
   `Al momento de iniciar con el ${serv}, el personal debe tener pleno conocimiento del procedimiento de trabajo, para que así pueda garantizar su seguridad en el trabajo a realizar.\n\n` +
   'El personal cuenta con los conocimientos técnicos y competencias necesarias para realizar la tarea; todos los trabajadores participan en el llenado de los documentos correspondientes, tales como IPERC, AST, PTS y charla de 5 minutos.'
-const puntos = (t: string | null) => (t || '').split('\n').map(x => x.trim().replace(/^[-•✓*]\s*/, '')).filter(Boolean)
+const puntos = (t: string | null) => (t || '').split('\n').map(x => x.trim().replace(/^([-–•✓✔*➢>]\s*)+/, '')).filter(Boolean)
 const dd = (i: number) => String(i + 1).padStart(2, '0')
 
 /** Reduce la foto (máx. 1600 px, JPEG) antes de subirla, para que el informe cargue rápido. */

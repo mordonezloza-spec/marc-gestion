@@ -44,7 +44,7 @@ export function CotizacionDetalle() {
   const fact = r.tipo_comprobante !== 'LIBRE'
   const serv = r.plantilla === 'SERVICIO'
   const unit = r.mostrar_precio_unit !== false
-  const puntos = (t: string | null) => (t || '').split('\n').map(x => x.trim().replace(/^[-•✓*]\s*/, '')).filter(Boolean)
+  const puntos = (t: string | null) => (t || '').split('\n').map(x => x.trim().replace(/^([-–•✓✔*➢>]\s*)+/, '')).filter(Boolean)
   const sub = Number(r.venta), igv = Number(r.igv)
   const lineas = items.length ? items : [{ descripcion: r.descripcion || 'Servicio', unidad: 'SERVICIO', cantidad: 1, precio_unitario: sub }]
   const venc = r.fecha_comprobante && r.condicion_pago ? addDays(r.fecha_comprobante, condDias(r.condicion_pago)) : null
@@ -88,12 +88,13 @@ export function CotizacionDetalle() {
           <h1 className="doc-tit">COTIZACIÓN N.º {r.numero}</h1>
           <div className="meta">
             <span>Señores:</span><b>{r.cliente}</b><span>Fecha:</span><b>{fdate(r.fecha)}</b>
-            <span>Atención:</span><span style={{ color: '#14213D' }}>{r.contacto || '—'}{(r.telefono || r.correo) && <span style={{ color: '#5B6678' }}> · {[r.telefono, r.correo].filter(Boolean).join(' · ')}</span>}</span><span>Validez:</span><b>{r.validez_dias} días</b>
+            <span>Atención:</span><span style={{ color: '#14213D' }}>{[r.contacto, r.telefono, r.correo].filter(Boolean).join(' · ') || '—'}</span><span>Validez:</span><b>{r.validez_dias} días</b>
             <span>{(r.ruc || '').length === 8 ? 'DNI:' : 'R.U.C.:'}</span><span style={{ color: '#14213D' }}>{r.ruc || '—'}</span><span>Moneda:</span><b>{r.moneda === 'USD' ? 'Dólares' : 'Soles'}</b>
             <span>Lugar:</span><span style={{ color: '#14213D' }}>{r.sede || '—'}</span><span /><span />
             {serv && r.asunto && <><span>Asunto:</span><b style={{ gridColumn: 'span 3' }}>{r.asunto}</b></>}
           </div>
           <p style={{ margin: '6px 0 10px' }}>En respuesta a su solicitud nos es grato saludarle y presentarle la siguiente propuesta {serv ? 'de trabajo' : 'económica'}:</p>
+          {(r.bloques ?? []).filter(b => puntos(b.texto).length).map((b, i) => <div key={i} className="bloque"><b>{b.titulo}</b><ul>{puntos(b.texto).map((p, j) => <li key={j}>{p}</li>)}</ul></div>)}
           {serv && puntos(r.descripcion_trabajo).length > 0 && <div className="bloque"><b>Descripción del trabajo</b><ul>{puntos(r.descripcion_trabajo).map((p, i) => <li key={i}>{p}</li>)}</ul></div>}
           {serv && puntos(r.cliente_brinda).length > 0 && <div className="bloque"><b>{r.cliente} brindará lo siguiente</b><ul>{puntos(r.cliente_brinda).map((p, i) => <li key={i}>{p}</li>)}</ul></div>}
           {serv ? (
@@ -101,7 +102,9 @@ export function CotizacionDetalle() {
               <tbody>{lineas.map((it, i) => (
                 <Fragment key={i}>
                   <tr className="gr"><td>{i + 1}</td><td colSpan={2}><b>{it.descripcion}</b></td><td className="num"><b>{money(Number(it.cantidad) * Number(it.precio_unitario), r.moneda)}</b></td></tr>
-                  {r.mostrar_detalle && (it.detalle ?? []).filter(l => !l.oculto).map((l, j) => <tr key={j} className="ln"><td /><td className="num">{l.cant_cliente === 0 ? '' : Number(l.cant_cliente ?? l.cantidad)}</td><td>{l.descripcion}</td><td /></tr>)}
+                  {r.mostrar_detalle && (it.detalle ?? []).filter(l => !l.oculto).map((l, j) => l.tipo === 'TEXTO'
+                    ? <tr key={j} className="ln txt"><td /><td /><td>{l.descripcion.split('\n').map((x, k) => (k === 0 ? <b key={k}>{x}</b> : <span key={k}><br />{x}</span>))}</td><td /></tr>
+                    : <tr key={j} className="ln"><td /><td className="num">{l.cant_cliente === 0 ? '' : Number(l.cant_cliente ?? l.cantidad)}</td><td>{l.descripcion}</td><td /></tr>)}
                 </Fragment>))}
               </tbody></table>
           ) : <table><thead><tr><th>Ítem</th><th>Descripción</th><th className="num">Cant.</th>{unit && <th className="num">Costo unit.</th>}<th className="num">{unit ? 'Subtotal' : 'Monto'}</th></tr></thead><tbody>

@@ -342,3 +342,10 @@ span.only-print,h1.only-print{display:none}
 .inf-cierre{margin-top:16px;font-weight:600}
 .inf-dia-h .grow{flex:1}
 .inf-fotos-ed figure button{background:#fff!important;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+
+/* Bloques de texto y texto libre */
+.bloque-ed{border:1px dashed var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.bloque-ed-h{display:flex;gap:8px;align-items:center}
+.bloque-ed-h input{font-weight:700;text-transform:uppercase}
+.grupo tr.txt-libre textarea{min-height:60px}
+.doc .tserv tr.txt td{font-size:12px;line-height:1.45;padding-top:6px;padding-bottom:6px}

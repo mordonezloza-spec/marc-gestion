@@ -8,7 +8,7 @@ import { ok, useQuery } from '../lib/useQuery'
 import { useAuth } from '../lib/auth'
 import { ASESORES, COND_DEF, COSTO_CAT, DETR_DEF, DETR_TXT, GRUPOS_SERVICIO, MOTIVOS, SERVICIOS, UNIDADES, UTIL_DEF } from '../lib/catalogos'
 import { hoyISO, money, n } from '../lib/format'
-import type { Cliente, Costo, Cotizacion, Item, Linea, Plantilla, Tarifa } from '../lib/types'
+import type { Bloque, Cliente, Costo, Cotizacion, Item, Linea, Plantilla, Tarifa } from '../lib/types'
 
 type Modo = 'nueva' | 'editar' | 'version'
 /** Ítem general de una cotización de servicio. auto = el precio sigue al sugerido (costo + utilidad). */
@@ -18,8 +18,16 @@ const lineaVacia = (u = 0): Linea => ({ cantidad: 1, descripcion: '', veces: 1, 
 type CantCli = 'REAL' | 'UNO' | 'NINGUNA'
 const CANT_DEF = (g: string): CantCli => (/PERSONAL|ALQUILER|MAQUIN/i.test(g) ? 'UNO' : 'REAL')
 const cantVal = (m: CantCli) => (m === 'UNO' ? 1 : m === 'NINGUNA' ? 0 : null)
-const modoCant = (g: Grupo): CantCli => { const v = g.detalle[0]?.cant_cliente; return v === 1 ? 'UNO' : v === 0 ? 'NINGUNA' : 'REAL' }
+const modoCant = (g: Grupo): CantCli => { const v = g.detalle.find(l => l.tipo !== 'TEXTO')?.cant_cliente; return v === 1 ? 'UNO' : v === 0 ? 'NINGUNA' : 'REAL' }
 const lineaEn = (l: Linea, m: CantCli): Linea => ({ ...l, cant_cliente: cantVal(m) })
+const BLOQUE_MARC = 'LA EMPRESA MARC BRINDARÁ LO SIGUIENTE'
+const textoLibre = (t = ''): Linea => ({ tipo: 'TEXTO', cantidad: 0, descripcion: t, veces: 0, costo_unitario: 0, utilidad_pct: 0, cant_cliente: 0 })
+// Traslado: RECOJO y ENTREGA como texto libre + un renglón interno para el costo (no sale al cliente)
+const grupoTraslado = (): Grupo => ({
+  descripcion: 'TRASLADO', utilidad_pct: 0, costo_en_soles: true, precio_unitario: 0, auto: false,
+  detalle: [textoLibre('RECOJO\n\nDirección: '), textoLibre('ENTREGA\n\nDirección: '),
+    { cantidad: 1, descripcion: 'COSTO DEL RECORRIDO (interno)', veces: 1, costo_unitario: 0, utilidad_pct: 0, oculto: true, cant_cliente: 0 }],
+})
 const grupoNuevo = (g = ''): Grupo => ({ descripcion: g, detalle: [lineaEn(lineaVacia(UTIL_DEF(g)), CANT_DEF(g))], utilidad_pct: UTIL_DEF(g), costo_en_soles: true, precio_unitario: 0, auto: true })
 const costoLinea = (l: Linea) => n(l.cantidad) * n(l.veces) * n(l.costo_unitario)
 const costoGrupo = (g: Grupo) => g.detalle.reduce((s, l) => s + costoLinea(l), 0)
@@ -74,6 +82,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
     tipo_cambio: c0?.tipo_cambio ?? 3.75, validez_dias: c0?.validez_dias ?? 7, descripcion: c0?.descripcion || '',
     mostrar_detalle: c0?.mostrar_detalle ?? true, condiciones: c0?.condiciones || COND_DEF, gastos_adm_pct: c0?.gastos_adm_pct ?? 10,
     plantilla: (c0?.plantilla || 'ALQUILER') as Plantilla, asunto: c0?.asunto || '', descripcion_trabajo: c0?.descripcion_trabajo || '',
+    bloques: (c0?.bloques ?? []).map(b => ({ ...b })) as Bloque[],
     cliente_brinda: c0?.cliente_brinda || '', mostrar_precio_unit: c0?.mostrar_precio_unit ?? true, con_firma: c0?.con_firma ?? true,
   }; return { ...ini, ...((borrador?.f ?? {}) as Partial<typeof ini>) } })
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(s => ({ ...s, [k]: v }))
@@ -161,6 +170,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
       tipo_comprobante: f.tipo_comprobante, moneda: f.moneda, tipo_cambio: f.moneda === 'USD' ? f.tipo_cambio : null, validez_dias: f.validez_dias,
       descripcion: f.descripcion.trim() || (serv ? f.asunto.trim() : items[0].descripcion), mostrar_detalle: f.mostrar_detalle, condiciones: f.condiciones,
       plantilla: f.plantilla, asunto: f.asunto.trim() || null, descripcion_trabajo: f.descripcion_trabajo.trim() || null, cliente_brinda: f.cliente_brinda.trim() || null,
+      bloques: f.bloques.filter(b => b.titulo.trim() || b.texto.trim()).map(b => ({ titulo: b.titulo.trim().toUpperCase(), texto: b.texto.trim() })),
       mostrar_precio_unit: f.mostrar_precio_unit, con_firma: f.con_firma,
       subtotal: fact ? sub : 0, total_libre: fact ? 0 : sub, detraccion_pct: dp, detraccion_monto: dm, gastos_adm_pct: f.gastos_adm_pct,
       items: serv ? itemsServ : items.filter(i => i.descripcion || n(i.cantidad) * n(i.precio_unitario)).map(({ descripcion, unidad, cantidad, precio_unitario }) => ({ descripcion, unidad, cantidad, precio_unitario })),
@@ -216,6 +226,20 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
           <label className="s2">El cliente brindará <span className="sub">(un punto por línea, opcional)</span>
             <textarea rows={5} value={f.cliente_brinda} onChange={e => set('cliente_brinda', e.target.value)} placeholder={'Tubería de HDPE 450 mm.\nDesmontaje de la tubería existente.'} /></label>
         </>}
+        {f.bloques.map((b, bi) => (
+          <div key={bi} className="s4 bloque-ed">
+            <div className="bloque-ed-h">
+              <input value={b.titulo} onChange={e => set('bloques', f.bloques.map((x, j) => (j === bi ? { ...x, titulo: e.target.value } : x)))} placeholder="Título del bloque" aria-label={`Título del bloque ${bi + 1}`} />
+              <button type="button" className="btn sm ghost danger" onClick={() => set('bloques', f.bloques.filter((_, j) => j !== bi))} aria-label="Quitar bloque">✕</button>
+            </div>
+            <textarea rows={4} value={b.texto} onChange={e => set('bloques', f.bloques.map((x, j) => (j === bi ? { ...x, texto: e.target.value } : x)))}
+              placeholder={'Un punto por línea. Ej.:\nAlquiler de camión grúa.\nPersonal calificado.\nAlimentación del personal.\nEquipo de protección personal (EMO y SCTR).'} aria-label={`Texto del bloque ${bi + 1}`} />
+          </div>))}
+        <div className="s4 toolbar" style={{ margin: 0 }}>
+          {!f.bloques.some(b => b.titulo.toUpperCase().includes('MARC')) &&
+            <button type="button" className="btn sm" onClick={() => set('bloques', [...f.bloques, { titulo: BLOQUE_MARC, texto: '' }])}>+ Lo que brinda MARC</button>}
+          <button type="button" className="btn sm" onClick={() => set('bloques', [...f.bloques, { titulo: '', texto: '' }])}>+ Bloque de texto libre</button>
+        </div>
         <label>Tipo de servicio<select value={f.servicio} onChange={e => set('servicio', e.target.value)}>{SERVICIOS.map(a => <option key={a}>{a}</option>)}</select></label>
         <label>Comprobante<select value={f.tipo_comprobante} onChange={e => set('tipo_comprobante', e.target.value as 'FACTURADO' | 'LIBRE')}><option>FACTURADO</option><option>LIBRE</option></select></label>
         <label>Moneda<select value={f.moneda} onChange={e => set('moneda', e.target.value as 'PEN' | 'USD')}><option value="PEN">Soles</option><option value="USD">Dólares</option></select></label>
@@ -244,7 +268,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                   <span className="grupo-n">{gi + 1}</span>
                   <input list="gruposList" value={g.descripcion} onChange={e => setGrupo(gi, { descripcion: e.target.value })} placeholder="Ítem general (ej.: PERSONAL)" aria-label={`Ítem general ${gi + 1}`} />
                   <select style={{ width: 175 }} value={modoCant(g)} title="Cantidad que aparece en la cotización del cliente" aria-label="Cantidad que ve el cliente"
-                    onChange={e => setGrupo(gi, { detalle: g.detalle.map(l => lineaEn(l, e.target.value as CantCli)) })}>
+                    onChange={e => setGrupo(gi, { detalle: g.detalle.map(l => (l.tipo === 'TEXTO' ? l : lineaEn(l, e.target.value as CantCli))) })}>
                     <option value="REAL">Cliente: cant. real</option><option value="UNO">Cliente: cant. 1</option><option value="NINGUNA">Cliente: sin cant.</option></select>
                   {usd && <select style={{ width: 150 }} value={g.costo_en_soles ? 'PEN' : 'USD'} onChange={e => setGrupo(gi, { costo_en_soles: e.target.value === 'PEN' })} aria-label="Moneda de los costos">
                     <option value="PEN">Costos en S/</option><option value="USD">Costos en US$</option></select>}
@@ -255,6 +279,13 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                     <th className="num" style={{ width: 110 }}>Costo unit.</th><th className="num" style={{ width: 80 }}>Util. %</th><th className="num" style={{ width: 110 }}>Costo</th><th style={{ width: 60 }} title="Si se desmarca, el renglón solo cuenta para el costo y no sale en la cotización">¿Sale?</th><th style={{ width: 84 }} /></tr></thead>
                   <tbody>{g.detalle.map((l, li) => (
                     <Fragment key={li}>
+                    {l.tipo === 'TEXTO' ? <tr className="txt-libre">
+                      <td className="sub" style={{ textAlign: 'center', fontSize: 11 }}>Texto</td>
+                      <td colSpan={5}><textarea rows={3} value={l.descripcion} onChange={e => setLinea(gi, li, 'descripcion', e.target.value)} aria-label="Texto libre"
+                        placeholder={'Texto libre que sale tal cual en la cotización. Ej.:\nRECOJO\nBARRANCA\nDirección: Balanza de Barranca (Atarraya)'} /></td>
+                      <td />
+                      <td><button type="button" className="btn sm ghost danger" onClick={() => setGrupo(gi, { detalle: g.detalle.filter((_, m) => m !== li) })} aria-label="Quitar renglón">✕</button></td>
+                    </tr> :
                     <tr className={l.oculto ? 'oculto' : ''}>
                       <td><input type="number" style={{ textAlign: 'right' }} value={l.cantidad} onChange={e => setLinea(gi, li, 'cantidad', e.target.value)} aria-label="Cantidad" /></td>
                       <td><input value={l.descripcion} onChange={e => setLinea(gi, li, 'descripcion', e.target.value)} placeholder="Ej.: SUPERVISOR SSOMA" aria-label="Descripción" /></td>
@@ -269,7 +300,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                           title={l.nota?.trim() ? l.nota : 'Nota interna (proveedores, cotizaciones recibidas…)'} aria-label="Nota interna">✎</button>
                         <button type="button" className="btn sm ghost danger" onClick={() => setGrupo(gi, { detalle: g.detalle.filter((_, m) => m !== li) })} aria-label="Quitar renglón">✕</button>
                       </td>
-                    </tr>
+                    </tr>}
                     {notasAbiertas.has(`${gi}-${li}`) && <tr className="nota-row"><td /><td colSpan={7}>
                       <textarea rows={3} value={l.nota ?? ''} autoFocus onChange={e => setLinea(gi, li, 'nota', e.target.value)}
                         placeholder={'Nota interna, no sale en la cotización. Ej.:\nROGELIO: S/ 1,204.60 inc. IGV\nSOLUTIONS: S/ 928.00 inc. IGV'} aria-label="Nota interna del renglón" />
@@ -278,6 +309,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
                 </table></div>
                 <div className="grupo-f">
                   <button type="button" className="btn sm" onClick={() => setGrupo(gi, { detalle: [...g.detalle, lineaEn(lineaVacia(g.utilidad_pct), modoCant(g))] })}>+ Renglón</button>
+                  <button type="button" className="btn sm" onClick={() => setGrupo(gi, { detalle: [...g.detalle, textoLibre()] })}>+ Texto libre</button>
                   <label className="inl" title="Cambia la utilidad de todos los renglones de este ítem">Utilidad % del ítem<input type="number" style={{ width: '70px' }} value={g.utilidad_pct}
                     onChange={e => { const u = Number(e.target.value) || 0; setGrupo(gi, { utilidad_pct: u, detalle: g.detalle.map(l => ({ ...l, utilidad_pct: u })) }) }} /></label>
                 </div>
@@ -298,6 +330,7 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
           })}
           <div className="toolbar" style={{ marginTop: 8 }}>
             <button type="button" className="btn sm" onClick={() => setGrupos(gs => [...gs, grupoNuevo()])}>+ Agregar ítem general</button>
+            <button type="button" className="btn sm" onClick={() => setGrupos(gs => [...gs, grupoTraslado()])}>+ Agregar traslado</button>
           </div>
         </> : <>
         <div className="tw"><table>
