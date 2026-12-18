@@ -64,7 +64,8 @@ export const montoItem = (it: Pick<Item, 'cantidad' | 'precio_unitario' | 'dias'
   (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0) * (it.dias == null ? 1 : Number(it.dias) || 0)
 /** Nota visible de un ítem (guardada como renglón NOTA en el detalle) */
 export const notaItem = (it: Pick<Item, 'detalle'>) => (it.detalle ?? []).find(l => l.tipo === 'NOTA')?.descripcion?.trim() || ''
-export interface Costo { id?: string; rubro: string; detalle: string | null; monto: number }
+/** Costo estimado: monto = cantidad × costo_unitario */
+export interface Costo { id?: string; rubro: string; detalle: string | null; cantidad: number; costo_unitario: number; monto: number }
 
 /** Costo real del servicio (cuadro de utilidad). monto = cantidad × costo_unitario + costo_he (lo calcula la base). */
 export type RubroReal = 'PERSONAL' | 'MATERIALES' | 'MAQUINARIA' | 'OTROS'

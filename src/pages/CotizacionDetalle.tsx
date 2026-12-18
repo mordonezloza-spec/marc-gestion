@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePageHead, useUi } from '../components/Layout'
 import { PillEstado } from '../components/Pills'
 import { Firma, Membrete, PieDoc } from '../components/Membrete'
 import { supabase } from '../lib/supabase'
 import { ok, useQuery } from '../lib/useQuery'
+import { descargarPdf } from '../lib/pdf'
 import { useAuth } from '../lib/auth'
 import { COND_DEF, COND_PAGO, MOTIVOS_RECHAZO, PAGOS } from '../lib/catalogos'
 import { addDays, condDias, fdate, money } from '../lib/format'
@@ -30,6 +31,9 @@ export function CotizacionDetalle() {
   }, [id])
   usePageHead(q.data ? `Cotización ${q.data.cot.numero}` : 'Cotización', [{ label: 'Comercial y ventas' }, { label: 'Cotizaciones', to: '/cotizaciones' }])
   const [rechazo, setRechazo] = useState<string | null>(null)
+  const [correo, setCorreo] = useState<{ para: string; asunto: string; mensaje: string } | null>(null)
+  const [generando, setGenerando] = useState(false)
+  const hoja = useRef<HTMLDivElement>(null)
 
   if (q.loading) return <div className="loading">Cargando…</div>
   if (q.error || !q.data) return <div className="err">{q.error || 'No se encontró la cotización.'}</div>
@@ -67,6 +71,28 @@ export function CotizacionDetalle() {
     ['Cobro', r.estado_pago === 'CANCELADO', r.estado_pago === 'CANCELADO' ? `${money(r.monto_pagado)} · depositado ${fdate(r.fecha_pago)}${atraso > 0 ? ` · ${atraso} días después del vencimiento` : ''}`
       : venc ? `Vence ${fdate(venc)}${atraso > 0 ? ` · ${atraso} días vencida` : ''}` : (r.estado_pago || '—')],
   ]
+  const archivo = `Cotizacion ${r.numero} - ${r.cliente.replace(/[^\p{L}\p{N} _-]/gu, '').trim()}.pdf`
+  const descargar = async () => {
+    if (!hoja.current) return false
+    setGenerando(true)
+    try { await descargarPdf(hoja.current, archivo); return true }
+    catch { toast('No se pudo generar el PDF. Usa Imprimir y elige Guardar como PDF.'); return false }
+    finally { setGenerando(false) }
+  }
+  const prepararCorreo = () => setCorreo({
+    para: r.correo ?? '', asunto: `Cotización N.º ${r.numero} - ${empresa?.razon_social ?? 'MARC'}`,
+    mensaje: `Estimado(a) ${r.contacto || 'cliente'}:\n\nAdjuntamos la cotización N.º ${r.numero}${r.asunto || r.descripcion ? `, correspondiente a: ${r.asunto || r.descripcion}` : ''}.\n\nTotal: ${money(sub + igv, r.moneda)}${fact ? ' (incluye I.G.V.)' : ''}\nValidez de la oferta: ${r.validez_dias} días\n\nPara confirmar el servicio, por favor envíenos su orden indicando el número de esta cotización.\n\nAtentamente,\n${[r.asesor, empresa?.razon_social, empresa?.telefono && `Cel. ${empresa.telefono}`].filter(Boolean).join('\n')}`,
+  })
+  const abrirCorreo = (gmail: boolean) => {
+    if (!correo) return
+    const e = encodeURIComponent, cuerpo = e(correo.mensaje.replace(/\n/g, '\r\n'))
+    if (gmail) window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${e(correo.para.trim())}&su=${e(correo.asunto)}&body=${cuerpo}`, '_blank', 'noopener')
+    else window.location.href = `mailto:${e(correo.para.trim()).replace('%40', '@')}?subject=${e(correo.asunto)}&body=${cuerpo}`
+  }
+  // Datos del cliente (izquierda) y de la oferta (derecha); lo que no tiene dato no sale
+  const izq = ([['Señores:', <b>{r.cliente}</b>], [(r.ruc || '').length === 8 ? 'DNI:' : 'R.U.C.:', r.ruc], ['Dirección fiscal:', r.direccion], ['Atención:', r.contacto],
+    ['Teléfono:', r.telefono], ['Correo:', r.correo], ['Lugar:', r.sede]] as [string, ReactNode][]).filter(x => x[1])
+  const der: [string, string][] = [['Fecha:', fdate(r.fecha)], ['Validez:', `${r.validez_dias} días`], ['Moneda:', r.moneda === 'USD' ? 'Dólares' : 'Soles']]
   const cur = pasos.findIndex(p => !p[1])
   // Los costos se guardan en soles: en cotizaciones en dólares el precio se pasa a soles para comparar
   const subPEN = r.moneda === 'USD' ? sub * (Number(r.tipo_cambio) || 1) : sub
@@ -87,17 +113,18 @@ export function CotizacionDetalle() {
         {puedeEditar && r.estado !== 'REEMPLAZADA' && <button className="btn sm" onClick={() => nav(`/cotizaciones/${r.id}/version`)}>Nueva versión</button>}
         {puedeEjec && r.estado === 'ACEPTADO' && <button className="btn sm" onClick={() => nav(`/cotizaciones/${r.id}/costos`)}>Costos reales</button>}
         {r.estado === 'ACEPTADO' && <button className="btn sm" onClick={() => nav(`/cotizaciones/${r.id}/informe`)}>Informe final</button>}
-        <button className="btn sm" onClick={() => window.print()}>Imprimir / PDF</button>
+        <button className="btn sm" onClick={() => window.print()}>Imprimir</button>
+        <button className="btn sm" disabled={generando} onClick={descargar}>{generando ? 'Generando…' : 'Descargar PDF'}</button>
+        {puedeEditar && r.estado !== 'REEMPLAZADA' && <button className="btn sm pri" onClick={prepararCorreo}>Enviar por correo</button>}
       </div>
       <div className="grid2">
-        <div className="doc">
+        <div className="doc" ref={hoja}>
           <Membrete empresa={empresa} />
           <h1 className="doc-tit">COTIZACIÓN N.º {r.numero}</h1>
           <div className="meta">
-            <span>Señores:</span><b>{r.cliente}</b><span>Fecha:</span><b>{fdate(r.fecha)}</b>
-            <span>Atención:</span><span style={{ color: '#14213D' }}>{[r.contacto, r.telefono, r.correo].filter(Boolean).join(' · ') || '—'}</span><span>Validez:</span><b>{r.validez_dias} días</b>
-            <span>{(r.ruc || '').length === 8 ? 'DNI:' : 'R.U.C.:'}</span><span style={{ color: '#14213D' }}>{r.ruc || '—'}</span><span>Moneda:</span><b>{r.moneda === 'USD' ? 'Dólares' : 'Soles'}</b>
-            <span>Lugar:</span><span style={{ color: '#14213D' }}>{r.sede || '—'}</span><span /><span />
+            {Array.from({ length: Math.max(izq.length, der.length) }, (_, i) => <Fragment key={i}>
+              {izq[i] ? <><span>{izq[i][0]}</span><div>{izq[i][1]}</div></> : <><span /><span /></>}
+              {der[i] ? <><span>{der[i][0]}</span><b>{der[i][1]}</b></> : <><span /><span /></>}</Fragment>)}
             {serv && r.asunto && <><span>Asunto:</span><b style={{ gridColumn: 'span 3' }}>{r.asunto}</b></>}
           </div>
           <p style={{ margin: '6px 0 10px' }}>En respuesta a su solicitud nos es grato saludarle y presentarle la siguiente propuesta {serv ? 'de trabajo' : 'económica'}:</p>
@@ -155,6 +182,20 @@ export function CotizacionDetalle() {
         </div>
       </div>
       {puedeEditar && <Seguimiento r={r} venc={venc} onSave={c => actualizar(c, 'Seguimiento guardado')} />}
+      {correo && (
+        <div className="modal"><div className="card" style={{ maxWidth: 560 }}><h2>Enviar por correo</h2>
+          <div className="form" style={{ gridTemplateColumns: '1fr' }}>
+            <label>Para<input type="email" value={correo.para} placeholder="correo@cliente.com.pe" onChange={e => setCorreo({ ...correo, para: e.target.value })} /></label>
+            <label>Asunto<input value={correo.asunto} onChange={e => setCorreo({ ...correo, asunto: e.target.value })} /></label>
+            <label>Mensaje<textarea rows={11} value={correo.mensaje} onChange={e => setCorreo({ ...correo, mensaje: e.target.value })} /></label>
+            <div className="hint"><b>1.</b> Descarga el PDF. <b>2.</b> Abre el correo, que ya sale escrito. <b>3.</b> Adjunta el PDF y envíalo.</div>
+          </div>
+          <div className="toolbar" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+            <button className="btn ghost" onClick={() => setCorreo(null)}>Cerrar</button>
+            <button className="btn" disabled={generando} onClick={descargar}>{generando ? 'Generando…' : '1. Descargar PDF'}</button>
+            <button className="btn pri" disabled={!correo.para.trim()} onClick={() => abrirCorreo(true)}>2. Abrir Gmail</button>
+            <button className="btn" disabled={!correo.para.trim()} onClick={() => abrirCorreo(false)}>Otro correo</button>
+          </div></div></div>)}
       {rechazo !== null && (
         <div className="modal"><div className="card"><h2>Motivo del rechazo</h2>
           <label>Motivo<select value={rechazo} onChange={e => setRechazo(e.target.value)}>{MOTIVOS_RECHAZO.map(m => <option key={m}>{m}</option>)}</select></label>

@@ -99,7 +99,7 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
   const [items, setItems] = useState<(Item & { nota?: string })[]>(() => borrador?.items ?? (base?.items.length && !esServ0 ? base.items.map(x => ({ ...x, nota: notaItem(x) }))
     : c0 ? [{ descripcion: c0.descripcion || '', unidad: 'SERVICIO', cantidad: 1, precio_unitario: Number(c0.venta) }]
       : [{ descripcion: '', unidad: 'HORAS', cantidad: 1, precio_unitario: 0 }]))
-  const [costos, setCostos] = useState<Costo[]>(() => borrador?.costos ?? (base?.costos ?? []).map(x => ({ ...x })))
+  const [costos, setCostos] = useState<Costo[]>(() => (borrador?.costos ?? base?.costos ?? []).map(x => ({ ...x, cantidad: n(x.cantidad ?? 1), costo_unitario: n(x.costo_unitario ?? x.monto) })))
   const [dpManual, setDpManual] = useState<number | null>(() => borrador ? (borrador.dpManual ?? null) : modo === 'editar' && c0 ? Number(c0.detraccion_pct) : null)
   const [recuperado, setRecuperado] = useState(!!borrador)
   useEffect(() => {
@@ -211,7 +211,11 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
   const setItem = (i: number, k: keyof Item, v: string) =>
     setItems(its => its.map((x, j) => (j === i ? { ...x, [k]: k === 'cantidad' || k === 'precio_unitario' ? Number(v) || 0 : v } : x)))
   const setCosto = (i: number, k: keyof Costo, v: string) =>
-    setCostos(cs => cs.map((x, j) => (j === i ? { ...x, [k]: k === 'monto' ? Number(v) || 0 : v } : x)))
+    setCostos(cs => cs.map((x, j) => {
+      if (j !== i) return x
+      const y = { ...x, [k]: k === 'cantidad' || k === 'costo_unitario' ? n(v) : v }
+      return { ...y, monto: Math.round(n(y.cantidad) * n(y.costo_unitario) * 100) / 100 }
+    }))
 
   const setGrupo = (gi: number, cambios: Partial<Grupo>) => setGrupos(gs => gs.map((g, j) => (j === gi ? { ...g, ...cambios } : g)))
   const setLinea = (gi: number, li: number, k: keyof Linea, v: string) => setGrupos(gs => gs.map((g, j) => j !== gi ? g
@@ -243,7 +247,7 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
       subtotal: fact ? sub : 0, total_libre: fact ? 0 : sub, detraccion_pct: dp, detraccion_monto: dm, gastos_adm_pct: serv ? 0 : f.gastos_adm_pct,
       items: serv ? itemsServ : items.filter(i => i.descripcion || montoItem(i)).map(({ descripcion, unidad, cantidad, precio_unitario, dias, nota }) =>
         ({ descripcion, unidad, cantidad, precio_unitario, dias: conDias ? (dias ?? 1) : null, detalle: nota?.trim() ? [lineaNota(nota.trim())] : [] })),
-      costos: serv ? costosServ : costos.filter(x => x.detalle || n(x.monto)).map(({ rubro, detalle, monto }) => ({ rubro, detalle, monto })),
+      costos: serv ? costosServ : costos.filter(x => x.detalle || n(x.monto)).map(({ rubro, detalle, cantidad, costo_unitario, monto }) => ({ rubro, detalle, cantidad, costo_unitario, monto })),
     }
     const { data, error } = await supabase.rpc('guardar_cotizacion', { p })
     if (error) { setGuardando(false); setError(error.message); return }
@@ -475,20 +479,22 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
       <div className="card"><h2>5 · Costeo estimado <span className="sub" style={{ fontWeight: 600 }}>(uso interno, no lo ve el cliente)</span></h2>
         {serv ? <p className="sub" style={{ marginTop: 0 }}>En servicios el costo sale del desglose de cada ítem general (sección 4).</p> : <>
         <div className="tw"><table>
-          <thead><tr><th style={{ width: 240 }}>Rubro</th><th>Detalle / proveedor</th><th className="num" style={{ width: 150 }}>Monto (S/)</th><th /></tr></thead>
+          <thead><tr><th style={{ width: 240 }}>Rubro</th><th>Detalle / proveedor</th><th className="num" style={{ width: 90 }} title="Personas, días, viajes, unidades…">Cant.</th><th className="num" style={{ width: 130 }}>Costo unit. (S/)</th><th className="num" style={{ width: 120 }}>Monto (S/)</th><th style={{ width: 50 }} /></tr></thead>
           <tbody>
             {costos.map((x, i) => (
               <tr key={i}>
                 <td><select value={x.rubro} onChange={e => setCosto(i, 'rubro', e.target.value)} aria-label="Rubro">{COSTO_CAT.map(c => <option key={c}>{c}</option>)}</select></td>
-                <td><input value={x.detalle ?? ''} onChange={e => setCosto(i, 'detalle', e.target.value)} placeholder="Ej.: 60 bolquetadas de roca a S/ 1,600" aria-label="Detalle" /></td>
-                <td><input type="number" step="0.01" style={{ textAlign: 'right' }} value={x.monto} onChange={e => setCosto(i, 'monto', e.target.value)} aria-label="Monto" /></td>
+                <td><input value={x.detalle ?? ''} onChange={e => setCosto(i, 'detalle', e.target.value)} placeholder="Ej.: Almuerzo del operador y rigger" aria-label="Detalle" /></td>
+                <td><NumInput value={x.cantidad} onValue={v => setCosto(i, 'cantidad', v)} aria-label="Cantidad del costo" /></td>
+                <td><NumInput value={x.costo_unitario} onValue={v => setCosto(i, 'costo_unitario', v)} aria-label="Costo unitario" /></td>
+                <td className="num" style={{ verticalAlign: 'middle' }}><b>{money(x.monto)}</b></td>
                 <td><button type="button" className="btn sm ghost danger" onClick={() => setCostos(cs => cs.filter((_, j) => j !== i))} aria-label="Quitar costo">✕</button></td>
               </tr>))}
-            {!costos.length && <tr><td colSpan={4} className="sub">Opcional. Agrega los costos para ver la utilidad estimada.</td></tr>}
+            {!costos.length && <tr><td colSpan={6} className="sub">Opcional. Agrega los costos para ver la utilidad estimada.</td></tr>}
           </tbody>
         </table></div>
         <div className="toolbar" style={{ marginTop: 8 }}>
-          <button type="button" className="btn sm" onClick={() => setCostos(cs => [...cs, { rubro: 'PERSONAL', detalle: '', monto: 0 }])}>+ Agregar costo</button>
+          <button type="button" className="btn sm" onClick={() => setCostos(cs => [...cs, { rubro: 'PERSONAL', detalle: '', cantidad: 1, costo_unitario: 0, monto: 0 }])}>+ Agregar costo</button>
         </div></>}
         <div className="toolbar" style={{ marginTop: 8, display: serv ? 'none' : undefined }}>
           <span className="grow" />

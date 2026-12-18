@@ -48,7 +48,7 @@ export function Ajustes() {
               onChange={v => setE({ ...e, firma_img: v })} alto={90} />
             {campo('firma_nombre', 'Nombre bajo la firma', 'Ej.: MARÍA DEL CARMEN ORDOÑEZ LOZA')}
             {campo('firma_cargo', 'Cargo', 'Ej.: GERENTE GENERAL')}
-            <Imagen label="Logo de certificación (opcional, ej. SGS)" valor={e.certificacion_img} editable={puedeEmpresa}
+            <Imagen label="Logo de certificación (opcional, ej. SGS). Sale arriba a la derecha de los documentos: no cargues aquí la firma" valor={e.certificacion_img} editable={puedeEmpresa}
               onChange={v => setE({ ...e, certificacion_img: v })} alto={60} />
             {puedeEmpresa && <div className="toolbar" style={{ justifyContent: 'flex-end' }}><button className="btn pri" type="submit">Guardar</button></div>}
           </form>}
