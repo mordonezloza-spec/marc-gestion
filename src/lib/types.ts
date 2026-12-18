@@ -12,6 +12,8 @@ export interface Cliente {
   id: string; razon_social: string; ruc: string | null; direccion: string | null; rubro: string | null; condicion_pago: string | null
   tipo_persona?: 'JURIDICA' | 'NATURAL'; dni?: string | null; contacto?: string | null; telefono?: string | null; correo?: string | null
 }
+export interface Contacto { id: string; cliente_id: string; nombre: string; cargo: string | null; telefono: string | null; correo: string | null; ultimo_uso: string }
+export interface Direccion { id: string; cliente_id: string; tipo: 'FISCAL' | 'SEDE'; direccion: string; ultimo_uso: string }
 export interface ClienteResumen extends Cliente {
   cotizaciones: number; aceptadas: number; venta_pen: number; ultima_cotizacion: string | null; servicios_tarifa: string[] | null
 }

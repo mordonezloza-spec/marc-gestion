@@ -356,3 +356,24 @@ span.only-print,h1.only-print{display:none}
 tr.nota-vis td{border-top:0;padding-top:0}
 tr.nota-vis textarea{min-height:44px;background:#F3F7FD}
 .doc .tserv tr.nota td,.doc tr.nota-al td{font-size:11.5px;font-style:italic;color:#14213D;padding-top:4px;padding-bottom:6px}
+
+/* Campo con lista (RUC, cliente, contacto, dirección, sede) */
+.combo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.combo-c{position:relative}
+.combo-c input,.ficha-r input{width:100%;font-size:12px;font-weight:600;color:var(--muted)}
+.combo-c.varios input{padding-right:42px}
+.combo-n{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--muted);pointer-events:none}
+.combo-l{position:absolute;z-index:15;left:0;right:0;min-width:240px;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:260px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(10,30,60,.18)}
+.combo-l li{display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:14px}
+.combo-l li b{font-weight:600}
+.combo-l li span{font-size:12.5px;color:var(--muted)}
+.combo-l li:hover,.combo-l li.on{background:var(--brand-soft)}
+.combo-l li.nuevo{cursor:default;background:none;color:var(--muted);font-size:13px}
+.combo-l li.nuevo:not(:first-child){border-top:1px solid var(--line);border-radius:0}
+.modal .card.ancha{max-width:860px}
+.ficha-l{display:flex;flex-direction:column;gap:8px}
+.ficha-l h3{margin:6px 0 0}
+.ficha-r{display:grid;gap:8px;align-items:center;grid-template-columns:1fr auto}
+.ficha-r.con{grid-template-columns:1.3fr 1fr .9fr 1.4fr auto}
+.ficha-r>*{min-width:0}
+@media (max-width:700px){.ficha-r.con{grid-template-columns:1fr 1fr}}

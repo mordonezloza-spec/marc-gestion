@@ -1,15 +1,16 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePageHead, useUi } from '../components/Layout'
+import { Combo } from '../components/Combo'
 import { NumInput } from '../components/NumInput'
 import { supabase } from '../lib/supabase'
 import { traerTodo } from '../lib/data'
 import { ok, useQuery } from '../lib/useQuery'
 import { useAuth } from '../lib/auth'
 import { ASESORES, COND_DEF, COSTO_CAT, DETR_DEF, DETR_TXT, GRUPOS_SERVICIO, MOTIVOS, SERVICIOS, UNIDADES, UTIL_DEF } from '../lib/catalogos'
-import { hoyISO, money, n } from '../lib/format'
+import { correoValido, hoyISO, money, n, rucValido } from '../lib/format'
 import { montoItem, notaItem } from '../lib/types'
-import type { Bloque, Cliente, Costo, Cotizacion, Item, Linea, Plantilla, Tarifa } from '../lib/types'
+import type { Bloque, Cliente, Contacto, Costo, Cotizacion, Direccion, Item, Linea, Plantilla, Tarifa } from '../lib/types'
 
 type Modo = 'nueva' | 'editar' | 'version'
 /** Ítem general de una cotización de servicio. auto = el precio sigue al sugerido (costo + utilidad). */
@@ -41,11 +42,13 @@ export function CotizacionForm({ modo }: { modo: Modo }) {
   const { puedeEditar } = useAuth()
 
   const maestros = useQuery(async () => {
-    const [clientes, tarifas] = await Promise.all([
+    const [clientes, tarifas, contactos, direcciones] = await Promise.all([
       traerTodo<Cliente>('clientes', 'id,razon_social,ruc,dni,tipo_persona,direccion,rubro,condicion_pago,contacto,telefono,correo', { col: 'razon_social' }),
       traerTodo<Tarifa>('tarifas', '*'),
+      traerTodo<Contacto>('cliente_contactos', '*', { col: 'ultimo_uso', asc: false }),
+      traerTodo<Direccion>('cliente_direcciones', '*', { col: 'ultimo_uso', asc: false }),
     ])
-    return { clientes, tarifas }
+    return { clientes, tarifas, contactos, direcciones }
   }, [])
   const base = useQuery(async () => {
     if (modo === 'nueva' || !id) return null
@@ -63,12 +66,12 @@ export function CotizacionForm({ modo }: { modo: Modo }) {
   if (!puedeEditar) return <div className="card">Tu usuario no tiene permiso para registrar cotizaciones.</div>
   if (maestros.loading || base.loading) return <div className="loading">Cargando…</div>
   if (maestros.error || base.error) return <div className="err">{maestros.error || base.error}</div>
-  return <Formulario modo={modo} clientes={maestros.data!.clientes} tarifas={maestros.data!.tarifas} base={base.data}
+  return <Formulario modo={modo} clientes={maestros.data!.clientes} tarifas={maestros.data!.tarifas} contactos={maestros.data!.contactos} direcciones={maestros.data!.direcciones} base={base.data}
     onSaved={(nid, num) => { toast(modo === 'editar' ? 'Cotización actualizada' : `Cotización ${num} registrada`); nav(`/cotizaciones/${nid}`) }} />
 }
 
-function Formulario({ modo, clientes, tarifas, base, onSaved }: {
-  modo: Modo; clientes: Cliente[]; tarifas: Tarifa[]
+function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onSaved }: {
+  modo: Modo; clientes: Cliente[]; tarifas: Tarifa[]; contactos: Contacto[]; direcciones: Direccion[]
   base: { cot: Cotizacion; items: Item[]; costos: Costo[] } | null
   onSaved: (id: string, numero: string) => void
 }) {
@@ -112,8 +115,66 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const [guardando, setGuardando] = useState(false)
 
   const cli = useMemo(() => clientes.find(c => c.razon_social.toUpperCase() === f.cliente.trim().toUpperCase()), [clientes, f.cliente])
-  useEffect(() => { if (cli) setF(s => ({ ...s, ruc: s.ruc || cli.ruc || cli.dni || '', direccion: s.direccion || cli.direccion || '',
-    contacto: s.contacto || cli.contacto || '', telefono: s.telefono || cli.telefono || '', correo: s.correo || cli.correo || '' })) }, [cli])
+  // --- Ficha del cliente: contactos, direcciones fiscales y sedes ya registrados (el más reciente primero)
+  const igual = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase()
+  const misContactos = useMemo(() => contactos.filter(c => c.cliente_id === cli?.id), [contactos, cli])
+  const misFiscales = useMemo(() => direcciones.filter(d => d.cliente_id === cli?.id && d.tipo === 'FISCAL'), [direcciones, cli])
+  const misSedes = useMemo(() => direcciones.filter(d => d.cliente_id === cli?.id && d.tipo === 'SEDE'), [direcciones, cli])
+  const contacto = misContactos.find(c => igual(c.nombre, f.contacto))
+  const opClientes = useMemo(() => clientes.map(c => ({ id: c.id, texto: c.razon_social, sub: c.ruc ? `RUC ${c.ruc}` : c.dni ? `DNI ${c.dni}` : 'Sin RUC registrado' })), [clientes])
+  const opRuc = useMemo(() => clientes.filter(c => c.ruc || c.dni).map(c => ({ id: c.id, texto: (c.ruc || c.dni)!, sub: c.razon_social })), [clientes])
+  const opContactos = useMemo(() => misContactos.map(c => ({ id: c.id, texto: c.nombre, sub: [c.cargo, c.telefono, c.correo].filter(Boolean).join(' · ') || 'Sin teléfono ni correo' })), [misContactos])
+  const opDe = (l: Direccion[]) => l.map(d => ({ id: d.id, texto: d.direccion }))
+  const porDoc = (v: string) => (v.length === 11 || v.length === 8 ? clientes.find(c => c.ruc === v || c.dni === v) : undefined)
+  const docNombre = f.ruc.trim().length === 8 ? 'DNI' : 'RUC'
+  // El RUC digitado ya es de un cliente distinto al escrito
+  const otroDueno = (() => { const d = porDoc(f.ruc.trim()); return d && f.cliente.trim() && d.id !== cli?.id ? d : undefined })()
+
+  const SIN_FICHA = { direccion: '', sede: '', contacto: '', telefono: '', correo: '' }
+  /** Trae la ficha. Contacto y sede solo se llenan solos si hay uno; con varios se eligen de la lista. */
+  const elegirCliente = (c: Cliente) => {
+    const cs = contactos.filter(x => x.cliente_id === c.id), ds = direcciones.filter(x => x.cliente_id === c.id)
+    const sedes = ds.filter(x => x.tipo === 'SEDE'), uno = cs.length === 1 ? cs[0] : undefined
+    const ficha = {
+      ruc: c.ruc || c.dni || '', direccion: c.direccion || ds.find(x => x.tipo === 'FISCAL')?.direccion || '', sede: sedes.length === 1 ? sedes[0].direccion : '',
+      contacto: uno?.nombre || '', telefono: (cs.length ? uno?.telefono : c.telefono) || '', correo: (cs.length ? uno?.correo : c.correo) || '',
+    }
+    const deOtro = !!cli && cli.id !== c.id // al cambiar de cliente no quedan datos del anterior
+    setF(s => {
+      const b = deOtro ? { ...s, ruc: '', ...SIN_FICHA } : s
+      const propio = !b.contacto.trim() || igual(b.contacto, ficha.contacto)
+      return { ...b, cliente: c.razon_social, ruc: ficha.ruc || b.ruc, direccion: b.direccion || ficha.direccion, sede: b.sede || ficha.sede,
+        contacto: b.contacto || ficha.contacto, telefono: b.telefono || (propio ? ficha.telefono : ''), correo: b.correo || (propio ? ficha.correo : '') }
+    })
+  }
+  const elegirPorId = (id: string) => { const c = clientes.find(x => x.id === id); if (c) elegirCliente(c) }
+  const cambiarRuc = (t: string) => {
+    const v = t.replace(/\D/g, ''), c = porDoc(v)
+    if (c) { elegirCliente(c); return }
+    // RUC completo que no es el del cliente elegido: se empieza un cliente nuevo
+    const esOtro = v.length === 11 && cli && (cli.ruc ? cli.ruc !== v : cli.dni ? v.slice(2, 10) !== cli.dni : false)
+    setF(s => (esOtro ? { ...s, ...SIN_FICHA, ruc: v, cliente: '' } : { ...s, ruc: v }))
+  }
+  const cambiarCliente = (t: string) => {
+    const c = clientes.find(x => igual(x.razon_social, t))
+    if (c && c.id !== cli?.id) elegirCliente(c); else set('cliente', t)
+  }
+  const cambiarContacto = (t: string) => {
+    const c = misContactos.find(x => igual(x.nombre, t))
+    setF(s => c ? { ...s, contacto: t, telefono: c.telefono || '', correo: c.correo || '' }
+      // Si pasa de un contacto registrado a otro nombre, no hereda su teléfono ni su correo
+      : { ...s, contacto: t, telefono: contacto && s.telefono === (contacto.telefono || '') ? '' : s.telefono, correo: contacto && s.correo === (contacto.correo || '') ? '' : s.correo })
+  }
+  // Qué se sumará a la ficha al guardar la cotización
+  const novedades = cli ? [
+    !cli.ruc && f.ruc.trim().length === 11 && !otroDueno && 'el RUC',
+    f.direccion.trim() && !misFiscales.some(d => igual(d.direccion, f.direccion)) && 'la dirección fiscal',
+    f.sede.trim() && !misSedes.some(d => igual(d.direccion, f.sede)) && 'la sede',
+    f.contacto.trim() && !contacto && `el contacto ${f.contacto.trim()}`,
+    contacto && f.telefono.trim() && f.telefono.trim() !== (contacto.telefono || '') && `el teléfono de ${contacto.nombre}`,
+    contacto && f.correo.trim() && f.correo.trim() !== (contacto.correo || '') && `el correo de ${contacto.nombre}`,
+  ].filter(Boolean) as string[] : []
+  const cuenta = (k: number, uno: string, varios: string) => (k ? ` · ${k} ${k === 1 ? uno : varios}` : '')
   const tarifa = cli ? tarifas.find(t => t.cliente_id === cli.id && t.servicio === f.servicio && t.activo) : undefined
 
   const fact = f.tipo_comprobante === 'FACTURADO'
@@ -159,6 +220,8 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
   const guardar = async (e: FormEvent) => {
     e.preventDefault(); setError(null)
     if (!f.cliente.trim()) { setError('Indica el cliente.'); return }
+    if (otroDueno) { setError(`El ${docNombre} ${f.ruc} ya pertenece a ${otroDueno.razon_social}. Usa ese cliente o corrige el número.`); return }
+    if (f.correo.trim() && !correoValido(f.correo)) { setError('Revisa el correo del cliente: está incompleto.'); return }
     if (serv ? !grupos.some(g => precioG(g) > 0) : !items.some(i => montoItem(i) > 0)) { setError('Agrega al menos un ítem con monto.'); return }
     if (serv && !f.asunto.trim()) { setError('Indica el asunto (título del proyecto).'); return }
     const itemsServ = grupos.filter(g => g.descripcion.trim() || precioG(g)).map(g => ({
@@ -206,16 +269,25 @@ function Formulario({ modo, clientes, tarifas, base, onSaved }: {
       </div></div>
 
       <div className="card"><h2>2 · Cliente</h2><div className="form">
-        <label className="s2">Razón social o nombres<input list="cliList" value={f.cliente} onChange={e => set('cliente', e.target.value)} placeholder="Escribe para buscar o registrar uno nuevo" autoComplete="off" /></label>
-        <datalist id="cliList">{clientes.map(c => <option key={c.id} value={c.razon_social} />)}</datalist>
-        <label>{f.ruc.trim().length === 8 ? 'DNI' : 'RUC / DNI'}<input value={f.ruc} onChange={e => set('ruc', e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={11} placeholder="RUC (11) o DNI (8)" /></label>
-        <label>Sede / lugar del servicio<input value={f.sede} onChange={e => set('sede', e.target.value)} placeholder="Supe Puerto, Barranca…" /></label>
-        <label className="s2">Dirección fiscal<input value={f.direccion} onChange={e => set('direccion', e.target.value)} /></label>
-        <label>Contacto<input value={f.contacto} onChange={e => set('contacto', e.target.value)} /></label>
+        <Combo label={f.ruc.trim().length === 8 ? 'DNI' : 'RUC / DNI'} value={f.ruc} onChange={cambiarRuc} opciones={opRuc} onElegir={elegirPorId}
+          inputMode="numeric" maxLength={11} placeholder="Digita el RUC o DNI" />
+        <Combo className="s2" label="Razón social o nombres" value={f.cliente} onChange={cambiarCliente} opciones={opClientes} onElegir={elegirPorId}
+          placeholder="Escribe para buscar o registrar uno nuevo" nuevo="Cliente nuevo: se registrará al guardar" max={300} />
+        <Combo label="Sede / lugar del servicio" value={f.sede} onChange={v => set('sede', v)} opciones={opDe(misSedes)} onElegir={id => set('sede', misSedes.find(d => d.id === id)?.direccion ?? '')}
+          placeholder="Supe Puerto, Barranca…" nuevo="Sede nueva: se registrará al guardar" />
+        <Combo className="s2" label="Dirección fiscal" value={f.direccion} onChange={v => set('direccion', v)} opciones={opDe(misFiscales)} onElegir={id => set('direccion', misFiscales.find(d => d.id === id)?.direccion ?? '')}
+          nuevo="Dirección nueva: se registrará al guardar" />
+        <Combo label="Contacto" value={f.contacto} onChange={cambiarContacto} opciones={opContactos} onElegir={id => cambiarContacto(misContactos.find(c => c.id === id)?.nombre ?? '')}
+          placeholder={misContactos.length > 1 ? 'Elige o escribe uno nuevo' : 'Nombre del contacto'} nuevo="Contacto nuevo: completa su teléfono y correo" />
         <label>Teléfono<input value={f.telefono} onChange={e => set('telefono', e.target.value)} inputMode="tel" placeholder="Ej.: 987 654 321" /></label>
         <label className="s2">Correo<input type="email" value={f.correo} onChange={e => set('correo', e.target.value)} placeholder="Ej.: compras@cliente.com.pe" /></label>
-        {f.cliente.trim() && <div className="s4">{cli ? <span className="sub">Cliente registrado{cli.tipo_persona === 'NATURAL' ? ' · persona natural' : ''}{cli.ruc ? ` · RUC ${cli.ruc}` : cli.dni ? ` · DNI ${cli.dni}` : ''}.</span>
-          : <div className="hint">Cliente nuevo: se creará en el maestro de clientes al registrar la cotización{f.ruc.trim().length === 8 || f.ruc.trim().startsWith('10') ? ' como persona natural' : ''}.</div>}</div>}
+        {f.ruc.trim().length === 11 && !rucValido(f.ruc.trim()) && <div className="s4 warnbox">Revisa el RUC: el último dígito no corresponde, puede haber un número mal digitado.</div>}
+        {otroDueno ? <div className="s4 warnbox">El {docNombre} {f.ruc} ya está registrado como <b>{otroDueno.razon_social}</b>.
+            <button type="button" className="btn sm" style={{ marginLeft: 8 }} onClick={() => elegirCliente(otroDueno)}>Usar ese cliente</button></div>
+          : f.cliente.trim() && <div className="s4">{cli
+            ? novedades.length ? <div className="hint">Cliente registrado. Al guardar la cotización se agregará a su ficha: {novedades.join(', ')}.</div>
+              : <span className="sub">Cliente registrado{cli.tipo_persona === 'NATURAL' ? ' · persona natural' : ''}{cuenta(misContactos.length, 'contacto', 'contactos')}{cuenta(misSedes.length, 'sede', 'sedes')}.</span>
+            : <div className="hint">Cliente nuevo: se creará en el maestro de clientes con su contacto, dirección y sede al registrar la cotización{f.ruc.trim().length === 8 || f.ruc.trim().startsWith('10') ? ' como persona natural' : ''}.</div>}</div>}
       </div></div>
 
       <div className="card"><h2>3 · Servicio</h2>
