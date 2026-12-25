@@ -20,3 +20,28 @@ export const rucValido = (s: string) => {
   const suma = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((t, p, i) => t + p * Number(s[i]), 0)
   return (11 - (suma % 11)) % 10 === Number(s[10])
 }
+
+const VINETA = /^([-–•✓✔*➢>]\s*)+/
+const CONECTOR = /(^|\s)(a|al|con|de|del|e|el|en|la|las|lo|los|mi|nuestra|nuestras|nuestro|nuestros|o|para|por|que|se|sin|sobre|su|sus|u|un|una|y)$/i
+/** Convierte un texto en puntos (viñetas). Un renglón que solo continúa la oración anterior se une a ella:
+ *  pasa al pegar texto de Word o PDF, que trae un salto de línea al final de cada renglón.
+ *  Una línea en blanco o una viñeta escrita (-, •, ✓) siempre empieza un punto nuevo. */
+export const puntos = (t: string | null | undefined): string[] => {
+  const res: string[] = []
+  let nuevo = true
+  for (const linea of (t || '').split(/\r?\n/)) {
+    const x = linea.trim()
+    if (!x) { nuevo = true; continue }
+    // "- uno - dos - tres" pegado en un solo renglón
+    if (/^-\s/.test(x) && / - /.test(x.slice(2))) { res.push(...x.slice(2).split(' - ').map(y => y.trim()).filter(Boolean)); nuevo = false; continue }
+    const limpio = x.replace(VINETA, '')
+    if (!limpio) { nuevo = true; continue }
+    const ant = res[res.length - 1] ?? ''
+    const sigue = !nuevo && !VINETA.test(x) && !/[.;:!?]$/.test(ant)
+      && (CONECTOR.test(ant) || (ant.length >= 45 && /^[\p{Ll}(]/u.test(limpio)))
+    if (sigue) res[res.length - 1] = `${ant} ${limpio}`
+    else res.push(limpio)
+    nuevo = false
+  }
+  return res
+}

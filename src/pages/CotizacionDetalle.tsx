@@ -8,7 +8,7 @@ import { ok, useQuery } from '../lib/useQuery'
 import { descargarPdf } from '../lib/pdf'
 import { useAuth } from '../lib/auth'
 import { COND_DEF, COND_PAGO, MOTIVOS_RECHAZO, PAGOS } from '../lib/catalogos'
-import { addDays, condDias, fdate, money } from '../lib/format'
+import { addDays, condDias, fdate, money, puntos } from '../lib/format'
 import { montoItem, notaItem } from '../lib/types'
 import type { Costo, Cotizacion, Empresa, Item } from '../lib/types'
 
@@ -49,8 +49,6 @@ export function CotizacionDetalle() {
   const fact = r.tipo_comprobante !== 'LIBRE'
   const serv = r.plantilla === 'SERVICIO'
   const unit = r.mostrar_precio_unit !== false
-  const puntos = (t: string | null) => (t || '').split('\n').flatMap(x => (/^\s*-\s/.test(x) && / - /.test(x.trim().slice(2)) ? x.trim().slice(2).split(' - ') : [x]))
-    .map(x => x.trim().replace(/^([-–•✓✔*➢>]\s*)+/, '')).filter(Boolean)
   const sub = Number(r.venta), igv = Number(r.igv)
   const lineas: Item[] = items.length ? items : [{ descripcion: r.descripcion || 'Servicio', unidad: 'SERVICIO', cantidad: 1, precio_unitario: sub }]
   const dias = lineas.some(it => it.dias != null)
@@ -153,10 +151,19 @@ export function CotizacionDetalle() {
             <span>Sub total</span><b>{money(sub, r.moneda)}</b><span>I.G.V. 18%</span><b>{fact ? money(igv, r.moneda) : 'No aplica'}</b>
             <span className="big">Total</span><b className="big">{money(sub + igv, r.moneda)}</b>
           </div>
-          <p style={{ whiteSpace: 'pre-line', marginTop: 14, fontSize: 12 }}><b>CONDICIONES COMERCIALES</b>{'\n'}{r.condiciones || COND_DEF}</p>
-          {(empresa?.cuenta_soles || empresa?.cuenta_detraccion) && <p style={{ fontSize: 12 }}><b>DATOS BANCARIOS</b><br />{empresa?.cuenta_soles}<br />{empresa?.cuenta_detraccion}</p>}
-          {r.con_firma && <Firma empresa={empresa} />}
-          <PieDoc empresa={empresa} />
+          <div className="cierre">
+            <div className="cond">
+              <h2>Condiciones Comerciales:</h2>
+              <div className="cond-c">
+                <div className="cond-t">
+                  <p>{(r.condiciones || COND_DEF).trim()}</p>
+                  {(empresa?.cuenta_soles || empresa?.cuenta_detraccion) && <p><b>Datos bancarios</b>{'\n'}{[empresa?.cuenta_soles, empresa?.cuenta_detraccion].filter(Boolean).join('\n')}</p>}
+                </div>
+                {r.con_firma && <Firma empresa={empresa} />}
+              </div>
+            </div>
+            <PieDoc empresa={empresa} />
+          </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="card"><h2>Seguimiento del servicio</h2><div className="steps">

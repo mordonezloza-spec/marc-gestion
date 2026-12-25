@@ -302,7 +302,7 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
         <div className="form">
         {serv && <>
           <label className="s4">Asunto (título del proyecto)<input value={f.asunto} onChange={e => set('asunto', e.target.value)} placeholder="Ej.: LÍNEA DE AGUA DE MAR HACIA PLANTA DE AGUA DE COLA (PAC 1)" /></label>
-          <label className="s2">Descripción del trabajo <span className="sub">(un punto por línea)</span>
+          <label className="s2">Descripción del trabajo <span className="sub">(un punto por línea; si un renglón continúa la oración, se une solo)</span>
             <textarea rows={5} value={f.descripcion_trabajo} onChange={e => set('descripcion_trabajo', e.target.value)}
               placeholder={'Con apoyo de nuestro personal calificado, maniobra y tecles se realizará el montaje de…\nSeguidamente se dejará la línea habilitada con sus accesorios instalados.\nAl finalizar se realizará el orden y limpieza del lugar de trabajo.'} /></label>
           <label className="s2">El cliente brindará <span className="sub">(un punto por línea, opcional)</span>
