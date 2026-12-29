@@ -22,6 +22,7 @@ export interface Area { id: string; n: string; secs: Seccion[] }
 export const AREAS: Area[] = [
   { id: 'comercial', n: 'Comercial y ventas', secs: [
     { id: 'cotizaciones', n: 'Cotizaciones (RQ)', path: '/cotizaciones' },
+    { id: 'reporte-cotizaciones', n: 'Cotizaciones por cliente y mes', path: '/reporte-cotizaciones' },
     { id: 'clientes', n: 'Clientes', path: '/clientes' },
     { id: 'tarifario', n: 'Tarifario por cliente', path: '/tarifario' },
     { id: 'seguimiento-comercial', n: 'Seguimiento comercial', fase: 1, que: 'Embudo de cotizaciones por asesora, motivo de contacto y tipo de servicio. Metas de venta mensuales y alertas de cotizaciones sin respuesta.', campos: ['Meta mensual por asesora', 'Cotizaciones sin respuesta > 7 días', 'Motivo de rechazo', 'Clientes nuevos vs recurrentes'], fuente: 'CONTROL DE COTIZACION (hojas mensuales)', kpi: ['Conversión', 'Ventas por asesora', 'Tarifa media por servicio'] },

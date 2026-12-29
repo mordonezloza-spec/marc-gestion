@@ -1,0 +1,14 @@
+/* Reporte de cotizaciones por cliente y mes */
+.rp-ley{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:8px}
+.rp-ley i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.rp-ley .a,.rp-pista .a{background:var(--brand)}.rp-ley .e,.rp-pista .e{background:var(--orange)}.rp-ley .r,.rp-pista .r{background:var(--bad)}
+.rp-pista{display:flex;gap:2px;height:14px;min-width:4px}
+.rp-pista i{display:block;flex:0 1 0;min-width:2px;border-radius:2px}
+.rp-t{font-size:14px}.rp-t td{vertical-align:middle}.rp-t td,.rp-t th{padding-left:8px;padding-right:8px}
+.rp-t td.rp-b{width:26%;min-width:150px}
+.rp-t tr.sel td{background:var(--brand-soft)}
+.rp-t tfoot td{border-top:2px solid var(--line);background:var(--bg)}
+.rp-mes{border:0;background:none;padding:0;cursor:pointer;font-weight:600;color:var(--ink)}
+.rp-m td.si{background:var(--brand-soft)}
+@media print{.rp-t th,.rp-t td{padding:3px 5px!important;font-size:10px}.rp-pista i,.rp-ley i,.rp-m td.si{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rp-t td.rp-b{min-width:90px;width:18%}}
+@media print{.rp-t tfoot{display:table-row-group}.rp-t tr{break-inside:avoid}.rp-t th{white-space:normal;font-size:8.5px;letter-spacing:0}.rp-t .sub{font-size:9px}.rp-t td.rp-b{width:16%;min-width:70px}.kpis:has(~ .card .rp-t){grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}}

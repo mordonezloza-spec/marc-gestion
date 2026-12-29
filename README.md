@@ -123,7 +123,7 @@ scripts/generar_seed.py                    Importador Excel → SQL
 src/
   lib/        supabase, auth (sesión y perfil), catálogos (áreas del menú, % detracción…), formatos, tema
   components/ Layout (menú, barra superior, migas), Splash, Topo (curvas del login), BarChart, Pills, Icon
-  pages/      Login, Inicio, Cotizaciones, CotizacionForm, CotizacionDetalle, Clientes, Tarifario, Ajustes, Seccion
+  pages/      Login, Inicio, Cotizaciones, ReporteCotizaciones, Utilidad, CotizacionForm, CotizacionDetalle, Clientes, Tarifario, Ajustes, Seccion
 ```
 
 ### Reglas de negocio ya implementadas
