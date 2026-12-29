@@ -29,3 +29,29 @@ button.ut-bar{cursor:pointer}button.ut-bar:hover .ut-n{color:var(--brand);text-d
 .ut-t td:first-child{min-width:200px}
 .kpis.seis{grid-template-columns:repeat(auto-fit,minmax(158px,1fr))}
 .kpis.seis .kpi{padding:12px 13px}.kpis.seis .kpi b{font-size:20px}
+/* Vistas, utilidad de la empresa y tarjetas por cotización */
+.ut-emp{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ut-hero{border-top:3px solid var(--brand);display:flex;flex-direction:column;gap:6px}
+.ut-cifra{font:700 34px/1.2 var(--display)}.ut-cifra.ut-pend{font-size:22px;color:var(--warn)}
+.ut-cuenta{display:grid;grid-template-columns:1fr auto;gap:5px 16px;margin:8px 0;font-size:14px}
+.ut-cuenta>b{text-align:right}.ut-cuenta .tt{border-top:1px solid var(--line);padding-top:5px;font-weight:700}
+.ut-sub{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;padding-left:14px}
+.ut-lista{list-style:none;margin:0 0 12px;padding:0}
+.ut-lista li{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.ut-lista li>.sub{grid-column:1/-1;font-size:12px}
+.ut-lk{border:0;background:none;padding:0;color:var(--brand);font-weight:600;cursor:pointer;text-decoration:underline}
+.ut-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:14px}
+.ut-card{display:flex;flex-direction:column;gap:5px;text-align:left;border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:12px;background:var(--surface);color:var(--ink);padding:14px;cursor:pointer}
+.ut-card:hover{border-color:var(--brand)}.ut-card.mal{border-top-color:var(--bad)}.ut-card.vacia{border-top-color:var(--line)}
+.ut-card-h,.ut-card-p{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ut-card-d{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+.ut-card-u{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:auto}
+.ut-card-u>.sub:first-child{flex-basis:100%;font-size:12px}
+.ut-card-u b{font:700 20px/1.2 var(--display)}.ut-card-u b.sub{font-size:15px}
+.ut-parte{height:8px;border-radius:4px;background:var(--ok-soft);overflow:hidden;display:block}
+.ut-parte i{display:block;height:100%;background:var(--brand)}.ut-parte i.neg{background:var(--bad)}
+.ut-card-p{font-size:13px;color:var(--muted)}.ut-card-p b{color:var(--ink)}
+.ut-gf{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr 1fr auto;gap:10px;align-items:end;margin:12px 0}
+@media (max-width:900px){.ut-emp{grid-template-columns:1fr}.ut-gf{grid-template-columns:1fr 1fr}}
+@media print{.ut-emp{display:block}.ut-emp .card{margin-bottom:10px;break-inside:avoid}.ut-cards{grid-template-columns:1fr 1fr}.ut-card{break-inside:avoid}}
+.ut-modal input[type=month]{width:100%;min-width:140px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 8px}

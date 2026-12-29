@@ -74,6 +74,11 @@ export interface CostoReal {
   ruc: string | null; comprobante: string | null; numero: string | null; proveedor: string | null
   cantidad: number; costo_unitario: number; horas_extra: number; costo_he: number; monto?: number; orden?: number
 }
+/** Gasto fijo mensual de la empresa (tabla compromisos) */
+export interface Compromiso {
+  id: string; concepto: string; tipo: 'PRÉSTAMO' | 'PLANILLA' | 'IMPUESTOS Y SEGUROS' | 'SERVICIOS' | 'OTROS'
+  monto: number; desde: string | null; hasta: string | null; activo: boolean
+}
 /** Fila de v_utilidad_proyecto. Los costos y la utilidad vienen vacíos si el proyecto aún no tiene costos. */
 export interface UtilidadProyecto {
   id: string; numero: string; fecha: string; cliente_id: string; cliente: string; sede: string | null; servicio: string | null; proyecto: string | null

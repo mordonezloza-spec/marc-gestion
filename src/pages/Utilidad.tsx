@@ -1,23 +1,29 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePageHead } from '../components/Layout'
+import { GastosFijos } from '../components/GastosFijos'
+import { ResumenEmpresa } from '../components/ResumenEmpresa'
+import { TarjetasUtilidad } from '../components/TarjetasUtilidad'
 import { ImportarUtilidad } from '../components/ImportarUtilidad'
 import { useAuth } from '../lib/auth'
 import { MESES } from '../lib/catalogos'
 import { fdate, money, monthOf, n } from '../lib/format'
 import { useQuery } from '../lib/useQuery'
-import { traerUtilidad, sumarUtilidad, puedeVerUtilidad } from '../lib/utilidad'
+import { pct, puedeVerUtilidad, sumarUtilidad, traerFijos, traerUtilidad } from '../lib/utilidad'
 import type { UtilidadProyecto } from '../lib/types'
 import '../utilidad.css'
 
 type Grupo = 'cliente' | 'servicio' | 'mes'
-const pct = (u: number, i: number) => (i > 0 ? `${((u / i) * 100).toLocaleString('es-PE', { maximumFractionDigits: 1 })}%` : '—')
 const signo = (v: number) => (v < 0 ? 'neg' : 'pos')
 
 export function Utilidad() {
   usePageHead('Utilidad por proyecto', [{ label: 'Inteligencia gerencial' }])
   const nav = useNavigate(), { perfil } = useAuth(), puede = puedeVerUtilidad(perfil?.rol)
   const { data, loading, error, reload } = useQuery(async () => (puede ? traerUtilidad() : []), [puede])
+  const fijos = useQuery(async () => (puede ? traerFijos() : []), [puede])
+  const [sp, setSp] = useSearchParams(), vista = sp.get('vista') === 'cotizaciones' ? 'cotizaciones' : 'resumen'
+  const verVista = (v: string) => setSp(v === 'resumen' ? {} : { vista: v }, { replace: true })
+  const [forma, setForma] = useState<'tarjetas' | 'tabla'>('tarjetas'), [busca, setBusca] = useState(''), [verFijos, setVerFijos] = useState(false)
   const [anioSel, setAnio] = useState<string | null>(null)
   const [mes, setMes] = useState(''), [cli, setCli] = useState(''), [serv, setServ] = useState(''), [sit, setSit] = useState('')
   const [orden, setOrden] = useState('mayor'), [grupo, setGrupo] = useState<Grupo>('cliente')
@@ -30,12 +36,13 @@ export function Utilidad() {
   const unicos = (k: 'cliente' | 'servicio') => [...new Set(delAnio.map(r => r[k]).filter(Boolean) as string[])].sort()
 
   const k = useMemo(() => {
-    const R = delAnio.filter(r => (!mes || monthOf(r.fecha) === Number(mes)) && (!cli || r.cliente === cli) && (!serv || r.servicio === serv))
+    const R = delAnio.filter(r => (!mes || monthOf(r.fecha) === Number(mes)) && (!cli || r.cliente === cli) && (!serv || r.servicio === serv)
+      && (vista === 'resumen' || !busca.trim() || `${r.numero} ${r.cliente} ${r.proyecto ?? ''}`.toLowerCase().includes(busca.trim().toLowerCase())))
     const con = R.filter(r => r.registros > 0 && (!sit || (sit === 'cerrado') === r.costos_cerrados))
     con.sort((a, b) => orden === 'fecha' ? b.fecha.localeCompare(a.fecha) : orden === 'menor' ? n(a.utilidad) - n(b.utilidad) : n(b.utilidad) - n(a.utilidad))
     const sinC = R.filter(r => r.registros === 0).sort((a, b) => n(b.ingreso) - n(a.ingreso))
     return { R, con, sinC, t: sumarUtilidad(con), ventaTotal: R.reduce((a, r) => a + n(r.ingreso), 0) }
-  }, [delAnio, mes, cli, serv, sit, orden])
+  }, [delAnio, mes, cli, serv, sit, orden, vista, busca])
 
   const porGrupo = useMemo(() => {
     const g: Record<string, { u: number; i: number; q: number }> = {}
@@ -53,8 +60,13 @@ export function Utilidad() {
 
   const { t } = k, enProceso = k.con.filter(r => !r.costos_cerrados).length, sinTc = k.con.filter(r => r.ingreso == null).length
   const ir = (r: UtilidadProyecto) => nav(`/cotizaciones/${r.id}/costos`)
+  const periodo = `${mes ? MESES[Number(mes)].toLowerCase() + ' ' : ''}${anio || 'todos los años'}`
   return (
     <>
+      <div className="tabs no-print">
+        <button className={vista === 'resumen' ? 'on' : ''} onClick={() => verVista('resumen')}>Resumen gerencial</button>
+        <button className={vista === 'cotizaciones' ? 'on' : ''} onClick={() => verVista('cotizaciones')}>Por cotización</button>
+      </div>
       <div className="toolbar">
         <select style={{ width: 'auto' }} value={anio} onChange={e => setAnio(e.target.value)} aria-label="Año">{anios.map(a => <option key={a}>{a}</option>)}<option value="">Todos los años</option></select>
         <select style={{ width: 'auto' }} value={mes} onChange={e => setMes(e.target.value)} aria-label="Mes"><option value="">Todos los meses</option>{MESES.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
@@ -66,33 +78,45 @@ export function Utilidad() {
         <button className="btn pri" onClick={() => setImportar(true)}>Importar Excel</button>
       </div>
 
+      {vista === 'resumen' && <ResumenEmpresa filas={delAnio.filter(r => !mes || monthOf(r.fecha) === Number(mes))} fijos={fijos.data ?? []} anios={anio ? [anio] : anios} mes={mes} periodo={periodo}
+        onFijos={() => setVerFijos(true)} onSin={() => { setTab('sin'); verVista('cotizaciones') }} onAbrir={ir} />}
+      {fijos.error && <div className="err">No se pudieron leer los gastos fijos: {fijos.error}</div>}
+      {vista === 'resumen' && (cli || serv || sit) && <div className="hint">Los filtros de cliente, servicio y situación solo cambian lo que sigue. La utilidad de la empresa usa todas las cotizaciones del periodo.</div>}
+
       <div className="kpis">
-        <div className="kpi"><span>Utilidad total</span><b className={t.utilidad < 0 ? 'neg' : ''}>{money(t.utilidad)}</b><small>{k.con.length} {k.con.length === 1 ? 'proyecto' : 'proyectos'}{enProceso ? `, ${enProceso} en proceso` : ''}</small></div>
+        <div className="kpi"><span>Utilidad de cotizaciones</span><b className={t.utilidad < 0 ? 'neg' : ''}>{money(t.utilidad)}</b><small>{k.con.length} {k.con.length === 1 ? 'proyecto' : 'proyectos'}{enProceso ? `, ${enProceso} en proceso` : ''}</small></div>
         <div className="kpi"><span>Margen sobre el ingreso</span><b>{pct(t.utilidad, t.ingreso)}</b><small>Utilidad ÷ ingreso sin IGV</small></div>
         <div className="kpi"><span>Ingresos sin IGV</span><b>{money(t.ingreso)}</b></div>
         <div className="kpi"><span>Costo total</span><b>{money(t.costo)}</b>{t.propio > 0 && <small>{money(t.propio)} son equipos propios</small>}</div>
         <div className="kpi"><span>Proyectos con costos</span><b>{k.R.length - k.sinC.length} de {k.R.length}</b><small>{pct(k.R.filter(r => r.registros > 0).reduce((a, r) => a + n(r.ingreso), 0), k.ventaTotal)} de la venta aceptada</small></div>
       </div>
-      {k.sinC.length > 0 && <div className="hint">El total solo suma los proyectos que ya tienen costos. Faltan los costos de {k.sinC.length}: están en la pestaña <b>Sin costos</b>, del más grande al más pequeño.</div>}
+      {vista === 'cotizaciones' && k.sinC.length > 0 && <div className="hint">El total solo suma los proyectos que ya tienen costos. Faltan los costos de {k.sinC.length}: están en la pestaña <b>Sin costos</b>, del más grande al más pequeño.</div>}
       {sinTc > 0 && <div className="warnbox">{sinTc} en dólares sin tipo de cambio: no entran en el total hasta que registres el monto final en soles.</div>}
 
-      {k.con.length > 0 && <div className="grid2">
+      {vista === 'resumen' && k.con.length > 0 && <div className="grid2">
         <div className="card"><h2>Utilidad por proyecto</h2>
           <Barras filas={k.con.filter(r => r.utilidad != null).slice(0, 12).map(r => ({ id: r.id, n: `${r.numero} · ${r.cliente}`, v: n(r.utilidad), d: `margen ${pct(n(r.utilidad), n(r.ingreso))}`, on: () => ir(r) }))} />
-          {k.con.length > 12 && <p className="sub" style={{ marginBottom: 0 }}>Se muestran 12; la tabla tiene todos.</p>}</div>
+          {k.con.length > 12 && <p className="sub" style={{ marginBottom: 0 }}>Se muestran 12; el resto está en Por cotización.</p>}</div>
         <div className="card"><div className="toolbar" style={{ marginBottom: 12 }}><h2 className="grow" style={{ margin: 0 }}>Utilidad por {grupo}</h2>
           <select style={{ width: 'auto' }} value={grupo} onChange={e => setGrupo(e.target.value as Grupo)} aria-label="Agrupar por"><option value="cliente">Cliente</option><option value="servicio">Servicio</option><option value="mes">Mes de cotización</option></select></div>
           <Barras filas={porGrupo} /></div>
       </div>}
 
-      <div className="card">
+      {vista === 'cotizaciones' && <div className="card">
+        <div className="toolbar no-print" style={{ marginBottom: 8 }}>
+          <input className="grow" placeholder="Buscar por N°, cliente o descripción" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar" />
+          <select style={{ width: 'auto' }} value={forma} onChange={e => setForma(e.target.value as 'tarjetas' | 'tabla')} aria-label="Ver como"><option value="tarjetas">Ver tarjetas</option><option value="tabla">Ver tabla</option></select></div>
         <div className="tabs no-print">
           <button className={tab === 'con' ? 'on' : ''} onClick={() => setTab('con')}>Con costos ({k.con.length})</button>
           <button className={tab === 'sin' ? 'on' : ''} onClick={() => setTab('sin')}>Sin costos ({k.sinC.length})</button>
           <span style={{ flex: 1 }} />
           {tab === 'con' && <select style={{ width: 'auto' }} value={orden} onChange={e => setOrden(e.target.value)} aria-label="Ordenar"><option value="mayor">Mayor utilidad</option><option value="menor">Menor utilidad</option><option value="fecha">Más recientes</option></select>}
         </div>
-        {tab === 'con' ? <div className="tw"><table className="ut-t">
+        {forma === 'tarjetas' ? (() => {
+          const l = tab === 'con' ? k.con : k.sinC
+          return l.length ? <><TarjetasUtilidad filas={l.slice(0, 60)} onAbrir={ir} />{l.length > 60 && <p className="sub">Se muestran 60 de {l.length}. Usa los filtros o el buscador.</p>}</>
+            : <p className="empty">{tab === 'con' ? 'Todavía no hay cotizaciones con costos en este filtro. Usa Importar Excel o abre una desde Sin costos.' : 'Todas las cotizaciones tienen costos registrados.'}</p>
+        })() : tab === 'con' ? <div className="tw"><table className="ut-t">
           <thead><tr><th>Proyecto</th><th className="num">Ingreso</th><th className="num">Personal</th><th className="num">Materiales</th><th className="num">Maquinaria</th><th className="num">Otros</th><th className="num">G. adm.</th><th className="num">Costo total</th><th className="num">Utilidad</th><th className="num">Margen</th></tr></thead>
           <tbody>
             {k.con.map(r => <tr key={r.id} className="click" onClick={() => ir(r)}>
@@ -111,9 +135,10 @@ export function Utilidad() {
             <td className="num">{r.ingreso == null ? money(r.venta, r.moneda) : money(r.ingreso)}</td><td className="num"><span className="btn sm">Registrar costos</span></td></tr>)}
             {!k.sinC.length && <tr><td colSpan={6} className="empty">Todos los proyectos tienen costos registrados.</td></tr>}</tbody>
         </table></div>}
-      </div>
-      <p className="sub" style={{ margin: 0 }}>Solo cotizaciones aceptadas, ubicadas en el mes de la cotización. La utilidad descuenta los costos de cada proyecto, no los préstamos ni los gastos fijos de la empresa.</p>
+      </div>}
+      <p className="sub" style={{ margin: 0 }}>Solo cotizaciones aceptadas, ubicadas en el mes de la cotización. La utilidad por cotización descuenta sus propios costos; la de la empresa descuenta además los gastos fijos, y usa esos gastos en lugar del % administrativo.</p>
       {importar && <ImportarUtilidad proyectos={todo} onCerrar={() => setImportar(false)} onGuardado={reload} />}
+      {verFijos && <GastosFijos filas={fijos.data ?? []} onCerrar={() => setVerFijos(false)} onCambio={fijos.reload} />}
     </>
   )
 }
