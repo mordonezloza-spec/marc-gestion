@@ -1,6 +1,8 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePageHead, useUi } from '../components/Layout'
+import { FichaCliente, fichaDe, fichaNueva, contactoVacio, type Ficha } from '../components/FichaCliente'
+import { mismoDocumento } from '../lib/clientes'
 import { Combo } from '../components/Combo'
 import { NumInput } from '../components/NumInput'
 import { supabase } from '../lib/supabase'
@@ -64,15 +66,17 @@ export function CotizacionForm({ modo }: { modo: Modo }) {
   usePageHead(titulo, [{ label: 'Comercial y ventas' }, { label: 'Cotizaciones', to: '/cotizaciones' }])
 
   if (!puedeEditar) return <div className="card">Tu usuario no tiene permiso para registrar cotizaciones.</div>
-  if (maestros.loading || base.loading) return <div className="loading">Cargando…</div>
-  if (maestros.error || base.error) return <div className="err">{maestros.error || base.error}</div>
-  return <Formulario modo={modo} clientes={maestros.data!.clientes} tarifas={maestros.data!.tarifas} contactos={maestros.data!.contactos} direcciones={maestros.data!.direcciones} base={base.data}
+  // Al recargar los clientes tras editar una ficha no se desmonta el formulario
+  if ((maestros.loading && !maestros.data) || base.loading) return <div className="loading">Cargando…</div>
+  if ((maestros.error && !maestros.data) || base.error) return <div className="err">{maestros.error || base.error}</div>
+  return <Formulario modo={modo} clientes={maestros.data!.clientes} tarifas={maestros.data!.tarifas} contactos={maestros.data!.contactos} direcciones={maestros.data!.direcciones} base={base.data} recargarClientes={maestros.reload}
     onSaved={(nid, num) => { toast(modo === 'editar' ? 'Cotización actualizada' : `Cotización ${num} registrada`); nav(`/cotizaciones/${nid}`) }} />
 }
 
-function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onSaved }: {
+function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, recargarClientes, onSaved }: {
   modo: Modo; clientes: Cliente[]; tarifas: Tarifa[]; contactos: Contacto[]; direcciones: Direccion[]
   base: { cot: Cotizacion; items: Item[]; costos: Costo[] } | null
+  recargarClientes: () => Promise<void>
   onSaved: (id: string, numero: string) => void
 }) {
   const c0 = base?.cot
@@ -125,7 +129,7 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
   const opRuc = useMemo(() => clientes.filter(c => c.ruc || c.dni).map(c => ({ id: c.id, texto: (c.ruc || c.dni)!, sub: c.razon_social })), [clientes])
   const opContactos = useMemo(() => misContactos.map(c => ({ id: c.id, texto: c.nombre, sub: [c.cargo, c.telefono, c.correo].filter(Boolean).join(' · ') || 'Sin teléfono ni correo' })), [misContactos])
   const opDe = (l: Direccion[]) => l.map(d => ({ id: d.id, texto: d.direccion }))
-  const porDoc = (v: string) => (v.length === 11 || v.length === 8 ? clientes.find(c => c.ruc === v || c.dni === v) : undefined)
+  const porDoc = (v: string) => (v.length === 11 || v.length === 8 ? clientes.find(c => c.ruc === v || c.dni === v) ?? clientes.find(c => mismoDocumento(c, v)) : undefined)
   const docNombre = f.ruc.trim().length === 8 ? 'DNI' : 'RUC'
   // El RUC digitado ya es de un cliente distinto al escrito
   const otroDueno = (() => { const d = porDoc(f.ruc.trim()); return d && f.cliente.trim() && d.id !== cli?.id ? d : undefined })()
@@ -150,7 +154,7 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
   const elegirPorId = (id: string) => { const c = clientes.find(x => x.id === id); if (c) elegirCliente(c) }
   const cambiarRuc = (t: string) => {
     const v = t.replace(/\D/g, ''), c = porDoc(v)
-    if (c) { elegirCliente(c); return }
+    if (c) { elegirCliente(c); if (v.length === 11 && !c.ruc) set('ruc', v); return } // tenía solo DNI: conserva el RUC 10 digitado
     // RUC completo que no es el del cliente elegido: se empieza un cliente nuevo
     const esOtro = v.length === 11 && cli && (cli.ruc ? cli.ruc !== v : cli.dni ? v.slice(2, 10) !== cli.dni : false)
     setF(s => (esOtro ? { ...s, ...SIN_FICHA, ruc: v, cliente: '' } : { ...s, ruc: v }))
@@ -174,6 +178,44 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
     contacto && f.telefono.trim() && f.telefono.trim() !== (contacto.telefono || '') && `el teléfono de ${contacto.nombre}`,
     contacto && f.correo.trim() && f.correo.trim() !== (contacto.correo || '') && `el correo de ${contacto.nombre}`,
   ].filter(Boolean) as string[] : []
+  // --- Editar o registrar la ficha sin salir de la cotización
+  const [ficha, setFicha] = useState<Ficha | null>(null)
+  const pendiente = useRef<{ id: string; antes: Ficha | null } | null>(null)
+  const abrirFicha = () => {
+    if (cli) { setFicha(fichaDe(cli, contactos, direcciones)); return }
+    const doc = f.ruc.trim(), nat = doc.length === 8 || doc.startsWith('10')
+    setFicha(fichaNueva({ tipo_persona: nat ? 'NATURAL' : 'JURIDICA', razon_social: f.cliente.trim(), ruc: doc.length === 11 ? doc : '', dni: doc.length === 8 ? doc : nat && doc.length === 11 ? doc.slice(2, 10) : '',
+      contactos: [{ ...contactoVacio(), nombre: f.contacto, telefono: f.telefono, correo: f.correo }],
+      direcciones: [{ id: '', tipo: 'FISCAL', direccion: f.direccion }, ...(f.sede.trim() ? [{ id: '', tipo: 'SEDE' as const, direccion: f.sede }] : [])] }))
+  }
+  const fichaGuardada = async (id: string) => { pendiente.current = { id, antes: ficha?.id ? ficha : null }; setFicha(null); await recargarClientes() }
+  // Con la lista ya actualizada, lleva los cambios de la ficha a esta cotización
+  useEffect(() => {
+    const p = pendiente.current, c = p && clientes.find(x => x.id === p.id); if (!p || !c) return
+    pendiente.current = null
+    const cs = contactos.filter(x => x.cliente_id === c.id), ds = direcciones.filter(x => x.cliente_id === c.id), sedes = ds.filter(x => x.tipo === 'SEDE')
+    if (!p.antes) { // recién registrado: vale lo que quedó en la ficha
+      setF(s => {
+        const x = cs.find(k => igual(k.nombre, s.contacto)) ?? (cs.length === 1 ? cs[0] : undefined)
+        return { ...s, cliente: c.razon_social, ruc: c.ruc || c.dni || '', direccion: c.direccion || '', sede: sedes.find(d => igual(d.direccion, s.sede))?.direccion ?? (sedes.length === 1 ? sedes[0].direccion : ''),
+          contacto: x?.nombre || '', telefono: (cs.length ? x?.telefono : c.telefono) || '', correo: (cs.length ? x?.correo : c.correo) || '' }
+      })
+      return
+    }
+    const { contactos: ca, direcciones: da } = p.antes
+    const dir = (t: 'FISCAL' | 'SEDE', v: string) => { const a = da.find(d => d.tipo === t && igual(d.direccion, v)); return a ? direcciones.find(d => d.id === a.id)?.direccion ?? '' : v }
+    setF(s => {
+      const viejo = ca.find(x => igual(x.nombre, s.contacto)), n = viejo ? cs.find(x => x.id === viejo.id) : !s.contacto.trim() && cs.length === 1 ? cs[0] : cs.find(x => igual(x.nombre, s.contacto))
+      return { ...s, cliente: c.razon_social, ruc: c.ruc || c.dni || s.ruc, direccion: dir('FISCAL', s.direccion) || c.direccion || '', sede: dir('SEDE', s.sede) || (sedes.length === 1 ? sedes[0].direccion : ''),
+        ...(n ? { contacto: n.nombre, telefono: n.telefono || '', correo: n.correo || '' } : viejo ? { contacto: '', telefono: '', correo: '' }
+          : { telefono: s.telefono && s.telefono !== p.antes!.telefono ? s.telefono : c.telefono || '', correo: s.correo && s.correo !== p.antes!.correo ? s.correo : c.correo || '' }) }
+    })
+  }, [clientes, contactos, direcciones]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Viene de Clientes → Cotizar. Si hay un borrador de otro cliente no se mezcla: se pregunta.
+  const [sp] = useSearchParams()
+  const pedido = modo === 'nueva' ? clientes.find(c => c.id === sp.get('cliente')) : undefined
+  const choque = !!pedido && !!borrador && !igual(((borrador.f ?? {}) as { cliente?: string }).cliente ?? '', pedido.razon_social)
+  useEffect(() => { if (pedido && !choque) elegirCliente(pedido) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const cuenta = (k: number, uno: string, varios: string) => (k ? ` · ${k} ${k === 1 ? uno : varios}` : '')
   const tarifa = cli ? tarifas.find(t => t.cliente_id === cli.id && t.servicio === f.servicio && t.activo) : undefined
 
@@ -258,11 +300,12 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
   }
 
   return (
+    <>
     <form className="page" style={{ padding: 0 }} onSubmit={guardar} noValidate>
       {recuperado && <div className="hint" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        Se recuperó lo que habías digitado y no guardaste.
-        <button type="button" className="btn" onClick={() => setRecuperado(false)}>Continuar</button>
-        <button type="button" className="btn" onClick={descartarBorrador}>Empezar de cero</button>
+        {choque ? <span>Tienes una cotización sin guardar{f.cliente.trim() ? <> de <b>{f.cliente}</b></> : ''}. ¿Sigues con ella o empiezas la de <b>{pedido!.razon_social}</b>?</span> : 'Se recuperó lo que habías digitado y no guardaste.'}
+        <button type="button" className="btn" onClick={() => setRecuperado(false)}>{choque ? 'Seguir con la anterior' : 'Continuar'}</button>
+        <button type="button" className="btn" onClick={descartarBorrador}>{choque ? 'Descartarla y cotizar a este cliente' : 'Empezar de cero'}</button>
       </div>}
       {modo === 'version' && <div className="hint">Nueva versión a pedido del cliente. La cotización {c0?.numero} quedará como <b>reemplazada</b> y enlazada a esta.</div>}
       <div className="card"><h2>1 · Datos generales</h2><div className="form">
@@ -272,7 +315,8 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
         <label>Motivo de contacto<select value={f.motivo_contacto} onChange={e => set('motivo_contacto', e.target.value)}>{MOTIVOS.map(a => <option key={a}>{a}</option>)}</select></label>
       </div></div>
 
-      <div className="card"><h2>2 · Cliente</h2><div className="form">
+      <div className="card"><div className="toolbar" style={{ marginBottom: 12 }}><h2 className="grow" style={{ margin: 0 }}>2 · Cliente</h2>
+        {!otroDueno && <button type="button" className="btn sm" onClick={abrirFicha}>{cli ? 'Editar datos del cliente' : '+ Registrar cliente'}</button>}</div><div className="form">
         <Combo label={f.ruc.trim().length === 8 ? 'DNI' : 'RUC / DNI'} value={f.ruc} onChange={cambiarRuc} opciones={opRuc} onElegir={elegirPorId}
           inputMode="numeric" maxLength={11} placeholder="Digita el RUC o DNI" />
         <Combo className="s2" label="Razón social o nombres" value={f.cliente} onChange={cambiarCliente} opciones={opClientes} onElegir={elegirPorId}
@@ -517,5 +561,9 @@ function Formulario({ modo, clientes, tarifas, contactos, direcciones, base, onS
         <button className="btn pri" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : modo === 'editar' ? 'Guardar cambios' : modo === 'version' ? 'Registrar nueva versión' : 'Registrar cotización'}</button>
       </div>
     </form>
+    {/* Fuera del <form> de la cotización: la ficha tiene el suyo */}
+    {ficha && <FichaCliente inicial={ficha} clientes={clientes} onCerrar={() => setFicha(null)} onGuardado={fichaGuardada}
+      onAbrirOtro={id => { setFicha(null); elegirPorId(id) }} />}
+    </>
   )
 }
