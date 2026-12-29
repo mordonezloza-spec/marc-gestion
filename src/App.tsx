@@ -14,6 +14,7 @@ import { Clientes } from './pages/Clientes'
 import { Tarifario } from './pages/Tarifario'
 import { Ajustes } from './pages/Ajustes'
 import { ReporteCotizaciones } from './pages/ReporteCotizaciones'
+import { SeguimientoComercial } from './pages/SeguimientoComercial'
 import { Utilidad } from './pages/Utilidad'
 import { Seccion } from './pages/Seccion'
 
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/clientes" element={<Clientes />} />
         <Route path="/tarifario" element={<Tarifario />} />
         <Route path="/reporte-cotizaciones" element={<ReporteCotizaciones />} />
+        <Route path="/seguimiento-comercial" element={<SeguimientoComercial />} />
         <Route path="/utilidad" element={<Utilidad />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/seccion/:id" element={<Seccion />} />

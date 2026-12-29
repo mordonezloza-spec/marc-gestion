@@ -25,7 +25,7 @@ export const AREAS: Area[] = [
     { id: 'reporte-cotizaciones', n: 'Cotizaciones por cliente y mes', path: '/reporte-cotizaciones' },
     { id: 'clientes', n: 'Clientes', path: '/clientes' },
     { id: 'tarifario', n: 'Tarifario por cliente', path: '/tarifario' },
-    { id: 'seguimiento-comercial', n: 'Seguimiento comercial', fase: 1, que: 'Embudo de cotizaciones por asesora, motivo de contacto y tipo de servicio. Metas de venta mensuales y alertas de cotizaciones sin respuesta.', campos: ['Meta mensual por asesora', 'Cotizaciones sin respuesta > 7 días', 'Motivo de rechazo', 'Clientes nuevos vs recurrentes'], fuente: 'CONTROL DE COTIZACION (hojas mensuales)', kpi: ['Conversión', 'Ventas por asesora', 'Tarifa media por servicio'] },
+    { id: 'seguimiento-comercial', n: 'Seguimiento comercial', path: '/seguimiento-comercial' },
   ]},
   { id: 'operaciones', n: 'Operaciones y servicios', secs: [
     { id: 'programacion', n: 'Programación semanal', fase: 1, que: 'Comercial programa la semana; operaciones valida y asigna operador y equipo.', campos: ['Semana', 'RQ / cliente', 'Equipo', 'Operador y rigger', 'Fecha y hora de salida', 'Visita técnica', 'Validado por operaciones'], fuente: 'PROGRAMACIÓN SEMANAL - <equipo>.xlsx', kpi: ['Programado vs ejecutado', 'Utilización de equipos'] },

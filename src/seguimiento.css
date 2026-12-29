@@ -1,0 +1,22 @@
+/* Seguimiento comercial */
+.sg-2{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+.sg-lk{border:0;background:none;padding:0;color:var(--brand);font-weight:600;cursor:pointer;text-decoration:underline;font-size:inherit;text-align:left}
+.sg-emb{display:grid;grid-template-columns:120px 1fr 40px 44px;gap:3px 10px;align-items:center;padding:7px 0;font-size:14px}
+.sg-emb.rech{grid-template-columns:minmax(150px,1.2fr) 1fr 32px 44px;font-size:13px}
+.sg-emb>b,.sg-emb>.sub{text-align:right}.sg-emb>.sg-m{grid-column:2/-1;text-align:left;font-size:12.5px}
+.sg-pista{display:block;height:12px;background:var(--bg);border-radius:4px;overflow:hidden;flex:1}
+.sg-pista i{display:block;height:100%;background:var(--brand);border-radius:4px}
+.sg-pista i.mal{background:var(--bad)}.sg-pista i.sin{background:var(--muted);opacity:.5}.sg-pista i.ok{background:var(--ok)}
+.sg-av{display:flex;align-items:center;gap:8px}
+.rp-ley .sg-c,.rp-pista .sg-c{background:var(--sky)}
+.sg-alto{max-height:520px;overflow:auto}.sg-alto thead th{position:sticky;top:0;z-index:1}
+.sg-metas td,.sg-metas th{padding:5px 4px}.sg-metas input{padding:6px 5px;font-size:13px;min-width:62px}.sg-metas td:first-child{white-space:nowrap;padding-right:10px}
+.sg-metas tfoot td{border-top:2px solid var(--line);background:var(--bg);font-size:13px}
+.modal .card.sg-modal{max-width:620px}
+.sg-hist{list-style:none;margin:0;padding:0;font-size:13px}.sg-hist li{border-top:1px solid var(--line);padding:6px 0;display:flex;flex-direction:column}
+@media (max-width:900px){.sg-2{grid-template-columns:1fr}.sg-emb{grid-template-columns:100px 1fr 34px 40px}}
+@media print{.sg-pista i,.rp-pista .sg-c{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sg-alto{max-height:none;overflow:visible}}
+.sg-metas td,.sg-metas th{padding:5px 3px}.sg-metas input{min-width:52px;padding:6px 4px;font-size:12.5px}
+.sg-metas td:first-child,.sg-metas th:first-child{position:sticky;left:0;z-index:1;white-space:normal;min-width:92px;font-size:13px;line-height:1.25;background:var(--surface);vertical-align:middle}
+.sg-metas th:first-child,.sg-metas tfoot td:first-child{background:var(--bg)}
+.sg-metas td{vertical-align:middle;font-size:13px}
