@@ -1,0 +1,31 @@
+/* Utilidad por proyecto (vista gerencial) */
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.kpi b.neg{color:var(--bad)}
+.ut-t tfoot td{border-top:2px solid var(--line);background:var(--bg)}
+.ut-t td:first-child{min-width:230px}
+.tabs{align-items:center}
+.ut-bars{display:flex;flex-direction:column;gap:12px}
+.ut-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;width:100%;border:0;background:none;padding:0;text-align:left;font-size:13px;color:var(--ink)}
+button.ut-bar{cursor:pointer}button.ut-bar:hover .ut-n{color:var(--brand);text-decoration:underline}
+.ut-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ut-d{grid-column:1/-1;font-size:12px}
+.ut-pista{grid-column:1/-1;position:relative;height:12px;display:block}
+.ut-pista>span{position:absolute;top:0;height:100%;background:var(--brand);border-radius:0 4px 4px 0}
+.ut-pista>span.neg{background:var(--bad);border-radius:4px 0 0 4px}
+.ut-pista>i{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
+.modal .card.ut-modal{max-width:920px}
+.ut-carga{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.ut-carga ul{margin:4px 0 0;padding-left:18px}
+.ut-campos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ut-res{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline}
+.ut-filas{max-height:300px;overflow:auto;margin-top:8px;font-size:13px}
+.ut-filas tr.obs td{background:var(--warn-soft)}
+.ut-filas input{width:auto}
+.ut-falta{color:var(--warn)}
+.kpi.lnk{text-decoration:none;color:inherit}.kpi.lnk:hover{border-color:var(--brand)}
+@media (max-width:700px){.ut-campos{grid-template-columns:1fr}}
+@media print{.ut-t th,.ut-t td{padding:4px 5px!important;font-size:9.5px}.ut-t td:first-child{min-width:0}.modal{display:none}}
+.ut-t{font-size:13.5px}.ut-t th,.ut-t td{padding-left:6px;padding-right:6px}.ut-t th{letter-spacing:.2px}
+.ut-t td:first-child{min-width:200px}
+.kpis.seis{grid-template-columns:repeat(auto-fit,minmax(158px,1fr))}
+.kpis.seis .kpi{padding:12px 13px}.kpis.seis .kpi b{font-size:20px}

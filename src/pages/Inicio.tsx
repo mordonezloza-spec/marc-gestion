@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { usePageHead } from '../components/Layout'
 import { BarChart } from '../components/BarChart'
 import { PillPago } from '../components/Pills'
@@ -7,6 +7,9 @@ import { useQuery } from '../lib/useQuery'
 import { traerCotizaciones } from '../lib/data'
 import { proyectar } from '../lib/proyeccion'
 import { fdate, kmoney, money, monthOf } from '../lib/format'
+import { useAuth } from '../lib/auth'
+import { puedeVerUtilidad, sumarUtilidad, traerUtilidad } from '../lib/utilidad'
+import '../utilidad.css'
 import type { Cotizacion } from '../lib/types'
 
 const pen = (r: Cotizacion) => (r.moneda === 'USD' ? 0 : Number(r.venta))
@@ -22,6 +25,8 @@ export function Inicio() {
   const hoy = new Date(), anioActual = hoy.getFullYear()
   const nav = useNavigate()
   const { data, loading, error } = useQuery(traerCotizaciones, [])
+  const { perfil } = useAuth(), verUt = puedeVerUtilidad(perfil?.rol)
+  const ut = useQuery(async () => (verUt ? traerUtilidad() : []), [verUt])
   const anios = useMemo(() => [...new Set((data ?? []).map(r => Number(r.fecha.slice(0, 4))))].sort((a, b) => b - a), [data])
   const [sel, setSel] = useState<number | null>(null)
   const anio = sel ?? anios[0] ?? anioActual
@@ -71,6 +76,7 @@ export function Inicio() {
 
   if (loading) return <div className="loading">Cargando indicadores…</div>
   if (error) return <div className="err">{error}</div>
+  const utAnio = (ut.data ?? []).filter(r => r.fecha.startsWith(String(anio))), utTot = sumarUtilidad(utAnio)
   const maxS = Math.max(1, ...k.serv.map(s => s[1]))
   const etiquetaPrev = `${anio - 1}${anio === anioActual ? ' (mismo periodo)' : ''}`
   return (
@@ -80,12 +86,14 @@ export function Inicio() {
           <select style={{ width: 'auto' }} value={anio} onChange={e => setSel(Number(e.target.value))}>{anios.map(a => <option key={a}>{a}</option>)}</select></label>
         <span className="sub">Años cargados: {k.historico.map(h => `${h.y} (${h.meses} meses)`).join(' · ') || '—'}</span>
       </div>
-      <div className="kpis">
+      <div className={`kpis ${verUt ? 'seis' : ''}`}>
         <div className="kpi"><span>Ventas aceptadas (sin IGV)</span><b>{kmoney(k.venta)}</b><Delta v={k.hayPrev ? varPct(k.venta, k.ventaP) : null} label={etiquetaPrev} /></div>
         <div className="kpi"><span>Proyección de cierre {anio}</span><b>{kmoney(k.proy.total)}</b><small>{k.proy.metodo || 'Año cerrado'}</small></div>
         <div className="kpi"><span>Conversión de cotizaciones</span><b>{k.conv}%</b>{k.convP !== null ? <small>{k.convP}% en {etiquetaPrev}</small> : <small>{k.R.length} requerimientos</small>}</div>
         <div className="kpi"><span>Por cobrar (con IGV)</span><b>{kmoney(k.cobrar)}</b><small>{k.nCobrar} comprobantes</small></div>
         <div className="kpi"><span>Por facturar (sin IGV)</span><b>{kmoney(k.facturar)}</b><small>{k.nFact} servicios</small></div>
+        {verUt && ut.data && <Link className="kpi lnk" to="/utilidad"><span>Utilidad de proyectos</span><b className={utTot.utilidad < 0 ? 'neg' : ''}>{utTot.proyectos ? kmoney(utTot.utilidad) : '—'}</b>
+          <small>{utTot.proyectos} de {utAnio.length} proyectos con costos</small></Link>}
       </div>
       <div className="grid2">
         <div className="card"><h2>Ventas aceptadas por mes</h2>

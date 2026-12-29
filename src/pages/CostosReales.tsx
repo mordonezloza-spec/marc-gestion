@@ -29,12 +29,13 @@ export function CostosReales() {
   const { perfil } = useAuth()
   const puede = !!perfil && ['gerencia', 'administracion', 'operaciones'].includes(perfil.rol)
   const q = useQuery(async () => {
-    const [c, filas, est] = await Promise.all([
+    const [c, filas, est, cab] = await Promise.all([
       supabase.from('v_cotizaciones').select('*').eq('id', id!).single(),
       supabase.from('ejecucion_costos').select('*').eq('cotizacion_id', id!).order('rubro').order('fecha').order('orden'),
       supabase.from('cotizacion_costos').select('*').eq('cotizacion_id', id!),
+      supabase.from('cotizaciones').select('ingreso_real,costos_cerrados').eq('id', id!).single(),
     ])
-    return { cot: ok(c) as Cotizacion, filas: ok(filas) as CostoReal[], estimado: ok(est) as Costo[] }
+    return { cot: ok(c) as Cotizacion, filas: ok(filas) as CostoReal[], estimado: ok(est) as Costo[], cab: ok(cab) as { ingreso_real: number | null; costos_cerrados: boolean } }
   }, [id])
   usePageHead(q.data ? `Costos reales ${q.data.cot.numero}` : 'Costos reales',
     [{ label: 'Comercial y ventas' }, { label: 'Cotizaciones', to: '/cotizaciones' }, ...(q.data ? [{ label: q.data.cot.numero, to: `/cotizaciones/${id}` }] : [])])
@@ -42,12 +43,16 @@ export function CostosReales() {
   const [filas, setFilas] = useState<CostoReal[]>([])
   const [borrar, setBorrar] = useState<string[]>([])
   const [gaPct, setGaPct] = useState(10)
+  const [ingresoReal, setIngresoReal] = useState<number | null>(null)
+  const [cerrado, setCerrado] = useState(false)
+  const puedeCab = !!perfil && ['gerencia', 'administracion'].includes(perfil.rol)
   const [guardando, setGuardando] = useState(false)
   const [cambios, setCambios] = useState(false)
   useEffect(() => {
     if (!q.data) return
     setFilas(q.data.filas.map(x => ({ ...x }))); setBorrar([]); setCambios(false)
     setGaPct(n(q.data.cot.gastos_adm_real_pct ?? 10))
+    setIngresoReal(q.data.cab.ingreso_real == null ? null : n(q.data.cab.ingreso_real)); setCerrado(q.data.cab.costos_cerrados)
   }, [q.data])
 
   const tot = useMemo(() => {
@@ -62,7 +67,8 @@ export function CostosReales() {
   const { cot: r, estimado } = q.data
 
   const usd = r.moneda === 'USD', tc = n(r.tipo_cambio) || 1
-  const presupuesto = r2(n(r.venta) * (usd ? tc : 1))     // sub total sin IGV, en S/
+  const cotizado = r2(n(r.venta) * (usd ? tc : 1))        // sub total sin IGV, en S/
+  const presupuesto = ingresoReal ?? cotizado             // monto final, si fue distinto al cotizado
   const totalCostos = r2(Object.values(tot).reduce((a, b) => a + b, 0))
   const ga = r2(totalCostos * gaPct / 100), costoFinal = r2(totalCostos + ga), utilidad = r2(presupuesto - costoFinal)
   const estimadoTotal = r2(estimado.reduce((a, x) => a + n(x.monto), 0) * (1 + n(r.gastos_adm_pct) / 100))
@@ -118,7 +124,8 @@ export function CostosReales() {
     const res = await Promise.all([
       nuevas.length ? supabase.from('ejecucion_costos').insert(nuevas) : Promise.resolve({ error: null }),
       existentes.length ? supabase.from('ejecucion_costos').upsert(existentes) : Promise.resolve({ error: null }),
-      supabase.from('cotizaciones').update({ gastos_adm_real_pct: gaPct }).eq('id', r.id),
+      // El %, el monto final y el cierre los define gerencia o administración
+      puedeCab ? supabase.from('cotizaciones').update({ gastos_adm_real_pct: gaPct, ingreso_real: ingresoReal, costos_cerrados: cerrado }).eq('id', r.id) : Promise.resolve({ error: null }),
     ])
     setGuardando(false)
     const e = res.find(x => x.error)?.error
@@ -211,12 +218,15 @@ export function CostosReales() {
         <div className="cr-grid">
           {SECCIONES.map(s => <Fragment key={s.rubro}><span>{s.titulo}</span><b>{money(tot[s.rubro])}</b></Fragment>)}
           <span className="sep">Total de costos</span><b className="sep">{money(totalCostos)}</b>
-          <span>Gastos administrativos <input className="no-print" type="number" value={gaPct} disabled={!puede} aria-label="Gastos administrativos %"
+          <span>Gastos administrativos <input className="no-print" type="number" value={gaPct} disabled={!puedeCab} aria-label="Gastos administrativos %"
             onChange={e => { setGaPct(Number(e.target.value) || 0); setCambios(true) }} /><span className="only-print">{gaPct}</span> %</span><b>{money(ga)}</b>
           <span><b>Total de costos con gastos administrativos</b></span><b>{money(costoFinal)}</b>
-          <span>Presupuesto del proyecto (sin IGV){usd ? ` · ${money(n(r.venta), 'USD')} × T.C. ${tc}` : ''}</span><b>{money(presupuesto)}</b>
+          <span>Presupuesto del proyecto (sin IGV){usd ? ` · ${money(n(r.venta), 'USD')} × T.C. ${tc}` : ''}</span><b>{money(cotizado)}</b>
+          <span>Monto final sin IGV, si fue distinto <input className="no-print" style={{ width: 120 }} type="number" min={0} step="0.01" value={ingresoReal ?? ''} disabled={!puedeCab} aria-label="Monto final del proyecto en soles sin IGV"
+            onChange={e => { setIngresoReal(e.target.value === '' ? null : Number(e.target.value)); setCambios(true) }} /></span><b>{ingresoReal == null ? '—' : money(ingresoReal)}</b>
           <span className="big">Utilidad</span><b className="big" style={{ color: utilidad < 0 ? 'var(--bad)' : 'var(--ok)' }}>{money(utilidad)} · {presupuesto ? Math.round(utilidad / presupuesto * 100) : 0}%</b>
         </div>
+        <label className="chk no-print" style={{ justifyContent: 'flex-end' }}><input type="checkbox" checked={cerrado} disabled={!puedeCab} onChange={e => { setCerrado(e.target.checked); setCambios(true) }} />El proyecto terminó y sus costos están completos</label>
         {estimadoTotal > 0 && <p className="sub" style={{ marginBottom: 0 }}>
           En la cotización se estimó un costo de <b>{money(estimadoTotal)}</b>{n(r.gastos_adm_pct) ? ` (con ${n(r.gastos_adm_pct)}% de gastos adm.)` : ''}.
           {' '}Diferencia con el real: <b style={{ color: costoFinal > estimadoTotal ? 'var(--bad)' : 'var(--ok)' }}>{costoFinal > estimadoTotal ? '+' : ''}{money(costoFinal - estimadoTotal)}</b>.

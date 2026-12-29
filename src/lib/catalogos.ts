@@ -53,6 +53,7 @@ export const AREAS: Area[] = [
   ]},
   { id: 'gerencia', n: 'Inteligencia gerencial', secs: [
     { id: 'inicio', n: 'Tablero ejecutivo', path: '/inicio' },
+    { id: 'utilidad', n: 'Utilidad por proyecto', path: '/utilidad' },
     { id: 'alertas', n: 'Alertas', fase: 2, que: 'Lo que vence o requiere acción: cobros, documentos, mantenimientos, cuotas.', campos: ['Tipo', 'Responsable', 'Fecha límite'], fuente: 'Todas las áreas', kpi: ['Alertas abiertas'] },
   ]},
 ]

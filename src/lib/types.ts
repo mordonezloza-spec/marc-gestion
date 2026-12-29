@@ -74,6 +74,14 @@ export interface CostoReal {
   ruc: string | null; comprobante: string | null; numero: string | null; proveedor: string | null
   cantidad: number; costo_unitario: number; horas_extra: number; costo_he: number; monto?: number; orden?: number
 }
+/** Fila de v_utilidad_proyecto. Los costos y la utilidad vienen vacíos si el proyecto aún no tiene costos. */
+export interface UtilidadProyecto {
+  id: string; numero: string; fecha: string; cliente_id: string; cliente: string; sede: string | null; servicio: string | null; proyecto: string | null
+  estado_pago: EstadoPago | null; moneda: 'PEN' | 'USD'; costos_cerrados: boolean; ingreso_ajustado: boolean
+  venta: number; ingreso_sistema: number | null; ingreso: number | null; registros: number
+  personal: number | null; materiales: number | null; maquinaria: number | null; otros: number | null; equipo_propio: number | null
+  costo_directo: number | null; gastos_adm: number | null; costo_total: number | null; utilidad: number | null
+}
 export interface Informe { cotizacion_id: string; titulo: string | null; introduccion: string | null; cierre: string | null }
 export interface InformeDia { id: string; cotizacion_id: string; fecha: string | null; descripcion: string | null; orden: number }
 export interface InformeFoto { id: string; dia_id: string; cotizacion_id: string; ruta: string; pie: string | null; orden: number }
