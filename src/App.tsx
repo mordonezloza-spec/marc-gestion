@@ -15,6 +15,9 @@ import { Tarifario } from './pages/Tarifario'
 import { Ajustes } from './pages/Ajustes'
 import { ReporteCotizaciones } from './pages/ReporteCotizaciones'
 import { SeguimientoComercial } from './pages/SeguimientoComercial'
+import { Equipos } from './pages/Equipos'
+import { Mantenimientos } from './pages/Mantenimientos'
+import { Repuestos } from './pages/Repuestos'
 import { Utilidad } from './pages/Utilidad'
 import { Seccion } from './pages/Seccion'
 
@@ -56,6 +59,9 @@ export default function App() {
         <Route path="/tarifario" element={<Tarifario />} />
         <Route path="/reporte-cotizaciones" element={<ReporteCotizaciones />} />
         <Route path="/seguimiento-comercial" element={<SeguimientoComercial />} />
+        <Route path="/equipos" element={<Equipos />} />
+        <Route path="/mantenimientos" element={<Mantenimientos />} />
+        <Route path="/repuestos" element={<Repuestos />} />
         <Route path="/utilidad" element={<Utilidad />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/seccion/:id" element={<Seccion />} />

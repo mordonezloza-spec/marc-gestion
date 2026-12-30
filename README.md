@@ -30,7 +30,8 @@ El resto de áreas aparece en el menú como fichas "Fase N" y ya tiene sus tabla
    11. `supabase/migrations/0011_costeo_cantidad.sql` — costeo estimado con cantidad × costo unitario.
    12. `supabase/migrations/0012_utilidad_proyectos.sql` — utilidad por proyecto y total, e importación de los Excel UTILIDAD.
    13. `supabase/migrations/0013_seguimiento_comercial.sql` — metas por asesora, seguimientos y fecha de respuesta.
-   14. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
+   14. `supabase/migrations/0014_mantenimiento_repuestos.sql` — equipos, documentos, plan preventivo, mantenimientos y almacén de repuestos (kardex).
+   15. `supabase/seed/seed_2026.sql` — datos reales importados de los Excel: 133 clientes, 75 tarifas y 368 cotizaciones de 2026.
 
    > Con la CLI: `supabase link --project-ref <ref>` y luego `supabase db push` (migraciones). El seed se ejecuta aparte en el SQL Editor.
 

@@ -34,8 +34,9 @@ export const AREAS: Area[] = [
     { id: 'subcontratos', n: 'Subcontrataciones', fase: 3, que: 'Equipos de terceros alquilados para cubrir servicios.', campos: ['Proveedor', 'Equipo', 'Tarifa', 'RQ'], fuente: 'Sin registro', kpi: ['Margen con subcontrato'] },
   ]},
   { id: 'mantenimiento', n: 'Mantenimiento y activos', secs: [
-    { id: 'equipos', n: 'Equipos y documentos', fase: 1, que: 'Ficha única por equipo con SOAT, revisión técnica, tarjeta, TUCE y certificado de operatividad con vencimientos (tablas equipos y equipo_documentos).', campos: ['Equipo', 'Placa', 'Horómetro', 'Documentos y vencimientos'], fuente: 'Copias en cada carpeta RQ', kpi: ['Documentos por vencer'] },
-    { id: 'preventivos', n: 'Plan preventivo por horómetro', fase: 2, que: 'Aceite, filtros y revisiones según horas, con alertas.', campos: ['Equipo', 'Tarea', 'Cada N horas', 'Último horómetro'], fuente: 'PLAN DE MANTENIMIENTO DE MAQUINARIAS', kpi: ['Cumplimiento del preventivo'] },
+    { id: 'equipos', n: 'Equipos y documentos', path: '/equipos' },
+    { id: 'mantenimientos', n: 'Mantenimientos y plan', path: '/mantenimientos' },
+    { id: 'repuestos', n: 'Almacén de repuestos', path: '/repuestos' },
     { id: 'combustible', n: 'Combustible', fase: 1, que: 'Cada carga por equipo y servicio; cuenta corriente con el grifo (notas de venta).', campos: ['Fecha', 'Equipo', 'RQ', 'Galones', 'Precio', 'Comprobante'], fuente: 'Hojas COMBUSTIBLE y DEUDA GRIFO', kpi: ['Consumo por hora', 'Deuda con el grifo'] },
   ]},
   { id: 'rrhh', n: 'Recursos humanos', secs: [
