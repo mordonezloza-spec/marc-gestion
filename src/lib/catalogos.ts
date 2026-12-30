@@ -37,6 +37,7 @@ export const AREAS: Area[] = [
     { id: 'equipos', n: 'Equipos y documentos', path: '/equipos' },
     { id: 'mantenimientos', n: 'Mantenimientos y plan', path: '/mantenimientos' },
     { id: 'repuestos', n: 'Almacén de repuestos', path: '/repuestos' },
+    { id: 'proveedores', n: 'Proveedores', path: '/proveedores' },
     { id: 'combustible', n: 'Combustible', fase: 1, que: 'Cada carga por equipo y servicio; cuenta corriente con el grifo (notas de venta).', campos: ['Fecha', 'Equipo', 'RQ', 'Galones', 'Precio', 'Comprobante'], fuente: 'Hojas COMBUSTIBLE y DEUDA GRIFO', kpi: ['Consumo por hora', 'Deuda con el grifo'] },
   ]},
   { id: 'rrhh', n: 'Recursos humanos', secs: [

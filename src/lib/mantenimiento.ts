@@ -7,6 +7,9 @@ export const TIPOS_EQUIPO = ['RETROEXCAVADORA', 'CAMION GRUA', 'CAMIONETA', 'MOT
 export const TIPOS_DOC = ['SOAT', 'REVISIÓN TÉCNICA', 'TARJETA DE PROPIEDAD', 'TUCE', 'CERTIFICADO DE OPERATIVIDAD', 'PÓLIZA DE SEGURO', 'OTRO']
 export const CATEGORIAS = ['FILTROS', 'LUBRICANTES', 'FRENOS', 'ELÉCTRICO', 'HIDRÁULICO', 'MOTOR', 'TRANSMISIÓN', 'LLANTAS', 'FERRETERÍA', 'OTROS']
 export const UNIDADES_REP = ['UNIDAD', 'GALON', 'LITRO', 'KILO', 'METRO', 'JUEGO', 'CAJA']
+export const CLASES = ['REPUESTO', 'SERVICIO DE TALLER', 'PEAJE', 'VIÁTICOS', 'OTRO'] as const
+export type Clase = (typeof CLASES)[number]
+export const DOCS = ['FACTURA', 'BOLETA', 'NOTA DE VENTA', 'RECIBO POR HONORARIOS', 'LIBRE']
 export const CAUSAS = ['DESGASTE NORMAL', 'FALTA DE PREVENTIVO', 'MAL USO DEL OPERADOR', 'ACCIDENTE', 'REPUESTO DEFECTUOSO', 'OTRA']
 /** Días de aviso antes del vencimiento de un documento */
 export const AVISO_DOC = 30
@@ -16,26 +19,29 @@ export interface DocEquipo { id: string; equipo_id: string; tipo: string; numero
 export interface Lectura { equipo_id: string; fecha: string; lectura: number; reinicio: boolean }
 export interface Plan { id: string; equipo_id: string; tarea: string; cada_uso: number | null; cada_meses: number | null; base_lectura: number | null; base_fecha: string | null; activo: boolean }
 export interface PlanRep { plan_id: string; repuesto_id: string; cantidad: number }
-export interface Repuesto { id: string; codigo: string; nombre: string; categoria: string; unidad: string; numero_parte: string | null; compatible: string | null; ubicacion: string | null; stock_minimo: number; stock: number; costo_promedio: number; activo: boolean }
-export interface Movimiento { id: number; repuesto_id: string; fecha: string; tipo: 'INICIAL' | 'COMPRA' | 'SALIDA' | 'DEVOLUCION' | 'CONTEO'; cantidad: number; costo_unitario: number; saldo: number; mantenimiento_id: string | null; proveedor: string | null; ruc: string | null; comprobante: string | null; nota: string | null }
-export interface CompraDirecta { mantenimiento_id: string; descripcion: string; cantidad: number; costo_unitario: number; orden: number }
+export interface Proveedor { id: string; razon_social: string; ruc: string | null; rubro: string | null; contacto: string | null; telefono: string | null; correo: string | null; direccion: string | null; nota: string | null; activo: boolean }
+export interface Repuesto { proveedor_id: string | null; dias_reposicion: number | null; descontinuado: boolean; id: string; codigo: string; nombre: string; categoria: string; unidad: string; numero_parte: string | null; compatible: string | null; ubicacion: string | null; stock_minimo: number; stock: number; costo_promedio: number; activo: boolean }
+export interface Movimiento { id: number; repuesto_id: string; fecha: string; tipo: 'INICIAL' | 'COMPRA' | 'SALIDA' | 'DEVOLUCION' | 'CONTEO'; cantidad: number; costo_unitario: number; saldo: number; mantenimiento_id: string | null; proveedor: string | null; ruc: string | null; comprobante: string | null; nota: string | null; proveedor_id: string | null; tipo_doc: string | null }
+/** Gasto con comprobante de un mantenimiento. costo_unitario siempre en soles; precio en la moneda del documento. */
+export interface CompraDirecta { mantenimiento_id: string; descripcion: string; cantidad: number; costo_unitario: number; orden: number; clase: Clase; fecha: string | null; proveedor_id: string | null; proveedor: string | null; tipo_doc: string | null; comprobante: string | null; moneda: 'PEN' | 'USD'; precio: number | null; tipo_cambio: number | null }
 export interface Mant {
   id: string; codigo: string; equipo_id: string; equipo: string; control: 'HORAS' | 'KM'; tipo: 'PREVENTIVO' | 'CORRECTIVO'; estado: 'EN PROCESO' | 'TERMINADO' | 'ANULADO'; fecha: string; fecha_fin: string | null; lectura: number | null
-  lugar: 'INTERNO' | 'TALLER'; taller: string | null; taller_ruc: string | null; comprobante: string | null; responsable: string | null; descripcion: string; causa: string | null
-  costo_mano_obra: number; costo_taller: number; costo_repuestos: number; costo_compras: number; costo_total: number
+  lugar: 'INTERNO' | 'TALLER'; taller: string | null; taller_ruc: string | null; taller_id: string | null; comprobante: string | null; responsable: string | null; descripcion: string; causa: string | null
+  costo_mano_obra: number; costo_taller: number; costo_repuestos: number; costo_compras: number; costo_servicio: number; costo_traslado: number; costo_total: number
 }
-export interface DatosMant { equipos: Equipo[]; docs: DocEquipo[]; lecturas: Lectura[]; planes: Plan[]; planReps: PlanRep[]; reps: Repuesto[]; movs: Movimiento[]; mants: Mant[]; mantPlanes: { mantenimiento_id: string; plan_id: string }[]; compras: CompraDirecta[] }
+export interface DatosMant { equipos: Equipo[]; docs: DocEquipo[]; lecturas: Lectura[]; planes: Plan[]; planReps: PlanRep[]; reps: Repuesto[]; movs: Movimiento[]; mants: Mant[]; mantPlanes: { mantenimiento_id: string; plan_id: string }[]; compras: CompraDirecta[]; provs: Proveedor[] }
 
 export async function traerMant(): Promise<DatosMant> {
-  const [equipos, docs, lecturas, planes, planReps, reps, movs, mants, mantPlanes, compras] = await Promise.all([
+  const [equipos, docs, lecturas, planes, planReps, reps, movs, mants, mantPlanes, compras, provs] = await Promise.all([
     traerTodo<Equipo>('equipos', '*', { col: 'nombre' }), traerTodo<DocEquipo>('equipo_documentos', '*', { col: 'vence' }), traerTodo<Lectura>('lecturas_equipo', '*', { col: 'fecha', asc: false }),
     traerTodo<Plan>('planes_mantenimiento', '*', { col: 'tarea' }), traerTodo<PlanRep>('plan_repuestos', '*', { col: 'plan_id' }), traerTodo<Repuesto>('repuestos', '*', { col: 'nombre' }),
     traerTodo<Movimiento>('movimientos_repuestos', '*', { col: 'id', asc: false }), traerTodo<Mant>('v_mantenimientos', '*', { col: 'fecha', asc: false }),
-    traerTodo<{ mantenimiento_id: string; plan_id: string }>('mantenimiento_planes', '*', { col: 'mantenimiento_id' }), traerTodo<CompraDirecta>('mantenimiento_compras', '*', { col: 'orden' }),
+    traerTodo<{ mantenimiento_id: string; plan_id: string }>('mantenimiento_planes', '*', { col: 'mantenimiento_id' }), traerTodo<CompraDirecta>('mantenimiento_compras', '*', { col: 'orden' }), traerTodo<Proveedor>('proveedores', '*', { col: 'razon_social' }),
   ])
-  return { equipos, docs, lecturas, planes, planReps, reps, movs, mants, mantPlanes, compras }
+  return { equipos, docs, lecturas, planes, planReps, reps, movs, mants, mantPlanes, compras, provs }
 }
-export const FALTA_0014 = /lecturas_equipo|repuestos|planes_mantenimiento|v_mantenimientos|mantenimiento_/
+/** Migración que falta según la tabla que la base no encuentra */
+export const migracionFaltante = (e: string) => (/proveedores/.test(e) ? '0015_proveedores.sql' : /lecturas_equipo|repuestos|planes_mantenimiento|v_mantenimientos|mantenimiento_/.test(e) ? '0014_mantenimiento_repuestos.sql' : null)
 
 export const dias = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000)
 export const uni = (c: 'HORAS' | 'KM') => (c === 'KM' ? 'km' : 'h')

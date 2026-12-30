@@ -17,6 +17,7 @@ import { ReporteCotizaciones } from './pages/ReporteCotizaciones'
 import { SeguimientoComercial } from './pages/SeguimientoComercial'
 import { Equipos } from './pages/Equipos'
 import { Mantenimientos } from './pages/Mantenimientos'
+import { Proveedores } from './pages/Proveedores'
 import { Repuestos } from './pages/Repuestos'
 import { Utilidad } from './pages/Utilidad'
 import { Seccion } from './pages/Seccion'
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/seguimiento-comercial" element={<SeguimientoComercial />} />
         <Route path="/equipos" element={<Equipos />} />
         <Route path="/mantenimientos" element={<Mantenimientos />} />
+        <Route path="/proveedores" element={<Proveedores />} />
         <Route path="/repuestos" element={<Repuestos />} />
         <Route path="/utilidad" element={<Utilidad />} />
         <Route path="/ajustes" element={<Ajustes />} />

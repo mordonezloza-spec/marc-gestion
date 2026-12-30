@@ -5,7 +5,7 @@ import { Dialogo } from '../components/Dialogo'
 import { MantenimientoForm } from '../components/MantenimientoForm'
 import { useAuth } from '../lib/auth'
 import { fdate, hoyISO, money, n } from '../lib/format'
-import { cant, estadoDoc, FALTA_0014, PILL, puedeMant, tareasDe, TIPOS_DOC, TIPOS_EQUIPO, traerMant, uni, type DocEquipo, type Equipo } from '../lib/mantenimiento'
+import { cant, estadoDoc, migracionFaltante, PILL, puedeMant, tareasDe, TIPOS_DOC, TIPOS_EQUIPO, traerMant, uni, type DocEquipo, type Equipo } from '../lib/mantenimiento'
 import { supabase } from '../lib/supabase'
 import { useQuery } from '../lib/useQuery'
 import '../mantenimiento.css'
@@ -18,7 +18,7 @@ export function Equipos() {
   const { data, loading, error, reload } = useQuery(traerMant, []), [ab, setAb] = useState<Abierto>(null), [baja, setBaja] = useState(false)
   const tareas = useMemo(() => (data ? tareasDe(data) : []), [data])
   if (loading && !data) return <div className="loading">Cargando equipos…</div>
-  if (error && !data) return <div className="err">{error}{FALTA_0014.test(error) && <> Falta ejecutar <b>supabase/migrations/0014_mantenimiento_repuestos.sql</b> en Supabase.</>}</div>
+  if (error && !data) return <div className="err">{error}{migracionFaltante(error) && <> Falta ejecutar <b>supabase/migrations/{migracionFaltante(error)}</b> en Supabase.</>}</div>
   const d = data!, vis = d.equipos.filter(e => e.activo !== baja), act = new Set(d.equipos.filter(e => e.activo).map(e => e.id))
   const porVencer = d.docs.filter(x => act.has(x.equipo_id)).map(x => ({ x, s: estadoDoc(x) })).filter(a => a.s.nivel === 'VENCIDO' || a.s.nivel === 'PRONTO'), anio = hoyISO().slice(0, 4)
   const nombre = (id: string) => d.equipos.find(e => e.id === id)?.nombre, hecho = () => { setAb(null); reload() }
@@ -40,7 +40,7 @@ export function Equipos() {
       {ab?.k === 'ficha' && <FichaEquipo e={ab.e} onCerrar={() => setAb(null)} onGuardado={hecho} />}
       {ab?.k === 'lectura' && <LecturaForm e={ab.e!} onCerrar={() => setAb(null)} onGuardado={hecho} />}
       {ab?.k === 'docs' && <Documentos e={ab.e!} docs={d.docs.filter(x => x.equipo_id === ab.e!.id)} puede={puede} onCerrar={() => setAb(null)} onCambio={reload} />}
-      {ab?.k === 'mant' && <MantenimientoForm d={d} equipoId={ab.e!.id} onCerrar={() => setAb(null)} onGuardado={hecho} />}
+      {ab?.k === 'mant' && <MantenimientoForm d={d} equipoId={ab.e!.id} onCerrar={() => setAb(null)} onGuardado={hecho} recargar={reload} />}
     </>
   )
 }

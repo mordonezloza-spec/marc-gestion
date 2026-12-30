@@ -47,7 +47,7 @@ export function leerHojas(datos: Uint8Array): Hoja[] {
   })
 }
 
-const isoDe = (v: Celda): string | null => {
+export const isoDe = (v: Celda): string | null => {
   if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10)
   const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(txt(v)); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
   return /^\d{4}-\d{2}-\d{2}/.test(txt(v)) ? txt(v).slice(0, 10) : null

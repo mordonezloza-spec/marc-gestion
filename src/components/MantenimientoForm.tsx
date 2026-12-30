@@ -2,13 +2,15 @@ import { useMemo, useState } from 'react'
 import { useUi } from './Layout'
 import { Dialogo } from './Dialogo'
 import { LineasRepuesto, type LineaRep } from './LineasRepuesto'
+import { GastosMant, filaGasto, gastoDe, gastoVacio, revisarGastos, totalGasto, type LineaGasto } from './GastosMant'
+import { CampoProveedor, provDe, provPendiente } from './Proveedores'
 import { NumInput } from './NumInput'
 import { supabase } from '../lib/supabase'
 import { hoyISO, money, n } from '../lib/format'
 import { CAUSAS, cant, PILL, tareasDe, type DatosMant, type Mant } from '../lib/mantenimiento'
 
 /** Registro de un preventivo o correctivo. Los repuestos elegidos salen del almacén al guardar. */
-export function MantenimientoForm({ d, mant, equipoId, planId, onCerrar, onGuardado }: { d: DatosMant; mant?: Mant; equipoId?: string; planId?: string; onCerrar: () => void; onGuardado: () => void }) {
+export function MantenimientoForm({ d, mant, equipoId, planId, onCerrar, onGuardado, recargar }: { recargar: () => Promise<void>; d: DatosMant; mant?: Mant; equipoId?: string; planId?: string; onCerrar: () => void; onGuardado: () => void }) {
   const { toast } = useUi(), tareas = useMemo(() => tareasDe(d), [d])
   // Lo que ya salió del almacén para este mantenimiento vuelve a estar disponible al editarlo
   const yaUsado = useMemo(() => { const g: Record<string, number> = {}; if (mant) d.movs.filter(m => m.mantenimiento_id === mant.id).forEach(m => { g[m.repuesto_id] = (g[m.repuesto_id] || 0) - n(m.cantidad) }); return g }, [d, mant])
@@ -16,16 +18,22 @@ export function MantenimientoForm({ d, mant, equipoId, planId, onCerrar, onGuard
   const [f, setF] = useState(() => {
     const p = tareas.find(t => t.p.id === planId), eq = mant?.equipo_id ?? equipoId ?? p?.e.id ?? ''
     return { equipo_id: eq, tipo: mant?.tipo ?? (planId ? 'PREVENTIVO' : 'CORRECTIVO'), estado: mant?.estado ?? 'TERMINADO', fecha: mant?.fecha ?? hoyISO(), fecha_fin: mant?.fecha_fin ?? '', lectura: mant?.lectura == null ? '' : String(n(mant.lectura)),
-      lugar: mant?.lugar ?? 'INTERNO', taller: mant?.taller ?? '', taller_ruc: mant?.taller_ruc ?? '', comprobante: mant?.comprobante ?? '', responsable: mant?.responsable ?? '', descripcion: mant?.descripcion ?? p?.p.tarea ?? '', causa: mant?.causa ?? '',
-      mo: n(mant?.costo_mano_obra), ct: n(mant?.costo_taller) }
+      lugar: mant?.lugar ?? 'INTERNO', responsable: mant?.responsable ?? '', descripcion: mant?.descripcion ?? p?.p.tarea ?? '', causa: mant?.causa ?? '',
+      mo: n(mant?.costo_mano_obra) }
   })
   const [planes, setPlanes] = useState<string[]>(() => mant ? d.mantPlanes.filter(x => x.mantenimiento_id === mant.id).map(x => x.plan_id) : planId ? [planId] : [])
   const [reps, setReps] = useState<LineaRep[]>(() => mant ? Object.entries(yaUsado).filter(([, q]) => q > 0).map(([repuesto_id, cantidad]) => ({ repuesto_id, cantidad })) : planId ? kit([planId]) : [])
-  const [compras, setCompras] = useState(() => (mant ? d.compras.filter(c => c.mantenimiento_id === mant.id).map(c => ({ descripcion: c.descripcion, cantidad: n(c.cantidad), costo_unitario: n(c.costo_unitario) })) : []))
+  const [taller, setTaller] = useState(() => provDe(d.provs, mant?.taller_id, mant?.taller ?? ''))
+  const [gastos, setGastos] = useState<LineaGasto[]>(() => {
+    if (!mant) return []
+    const l = d.compras.filter(c => c.mantenimiento_id === mant.id).map(c => gastoDe(c, d.provs, mant.fecha))
+    // Los registrados antes con "Cobro del taller" pasan a ser una línea de servicio
+    return n(mant.costo_taller) ? [{ ...gastoVacio('SERVICIO DE TALLER', mant.fecha, provDe(d.provs, mant.taller_id, mant.taller ?? '')), descripcion: 'SERVICIO DE TALLER', comprobante: mant.comprobante ?? '', precio: n(mant.costo_taller) }, ...l] : l
+  })
   const [err, setErr] = useState<string | null>(null), [guardando, setGuardando] = useState(false), [anular, setAnular] = useState(false)
-  const eq = d.equipos.find(e => e.id === f.equipo_id), suyas = tareas.filter(t => t.e.id === f.equipo_id), talleres = [...new Set(d.mants.map(m => m.taller).filter(Boolean) as string[])].sort()
+  const eq = d.equipos.find(e => e.id === f.equipo_id), suyas = tareas.filter(t => t.e.id === f.equipo_id)
   const bloqueado = mant?.estado === 'ANULADO', set = (x: Partial<typeof f>) => setF(s => ({ ...s, ...x }))
-  const cRep = reps.reduce((s, l) => s + l.cantidad * n(d.reps.find(r => r.id === l.repuesto_id)?.costo_promedio), 0), cCom = compras.reduce((s, c) => s + c.cantidad * c.costo_unitario, 0), total = cRep + cCom + f.mo + (f.lugar === 'TALLER' ? f.ct : 0)
+  const cRep = reps.reduce((s, l) => s + l.cantidad * n(d.reps.find(r => r.id === l.repuesto_id)?.costo_promedio), 0), total = cRep + gastos.reduce((s, g) => s + totalGasto(g), 0) + f.mo
 
   const marcar = (id: string, si: boolean) => {
     setPlanes(p => (si ? [...p, id] : p.filter(x => x !== id)))
@@ -39,16 +47,15 @@ export function MantenimientoForm({ d, mant, equipoId, planId, onCerrar, onGuard
     if (!f.descripcion.trim()) { setErr('Describe el trabajo realizado.'); return }
     if (!f.fecha || f.fecha > hoyISO()) { setErr('Revisa la fecha: no puede ser futura.'); return }
     if (f.fecha_fin && f.fecha_fin < f.fecha) { setErr('La fecha de salida es anterior a la de ingreso.'); return }
-    if (f.lugar === 'TALLER' && !f.taller.trim()) { setErr('Indica el nombre del taller.'); return }
-    if (f.taller_ruc && !/^\d{11}$/.test(f.taller_ruc)) { setErr('El RUC del taller debe tener 11 dígitos.'); return }
+    if (f.lugar === 'TALLER' && !taller.id) { setErr(provPendiente(taller) ? `Registra a ${taller.texto.trim()} como proveedor o elígelo de la lista.` : 'Indica el taller.'); return }
     const usa = suyas.filter(t => planes.includes(t.p.id) && t.p.cada_uso)
     if (estado === 'TERMINADO' && usa.length && !f.lectura) { setErr(`Indica la lectura en ${eq?.control === 'KM' ? 'kilómetros' : 'horas'}: con ella se calcula el próximo preventivo.`); return }
-    const rs = reps.filter(r => r.repuesto_id), cs = compras.filter(c => c.descripcion.trim() || c.costo_unitario)
+    const rs = reps.filter(r => r.repuesto_id), gs = gastos.filter(g => g.precio || g.comprobante.trim() || g.prov.texto.trim() || (g.descripcion.trim() && g.descripcion !== 'PEAJE')), mal = revisarGastos(gs)
     if (rs.some(r => r.cantidad <= 0)) { setErr('Indica la cantidad de cada repuesto.'); return }
-    if (cs.some(c => !c.descripcion.trim() || c.cantidad <= 0)) { setErr('Completa la descripción y cantidad de cada compra.'); return }
+    if (mal) { setErr(mal); return }
     setGuardando(true); setErr(null)
-    const { error } = await supabase.rpc('guardar_mantenimiento', { p: { id: mant?.id ?? null, equipo_id: f.equipo_id, tipo: f.tipo, estado, fecha: f.fecha, fecha_fin: f.fecha_fin || null, lectura: f.lectura || null, lugar: f.lugar, taller: f.lugar === 'TALLER' ? f.taller : null,
-      taller_ruc: f.lugar === 'TALLER' ? f.taller_ruc : null, comprobante: f.comprobante, responsable: f.responsable, descripcion: f.descripcion, causa: f.tipo === 'CORRECTIVO' ? f.causa : null, costo_mano_obra: f.mo, costo_taller: f.lugar === 'TALLER' ? f.ct : 0, planes, repuestos: rs, compras: cs } })
+    const { error } = await supabase.rpc('guardar_mantenimiento', { p: { id: mant?.id ?? null, equipo_id: f.equipo_id, tipo: f.tipo, estado, fecha: f.fecha, fecha_fin: f.fecha_fin || null, lectura: f.lectura || null, lugar: f.lugar, taller_id: f.lugar === 'TALLER' ? taller.id : null,
+      responsable: f.responsable, descripcion: f.descripcion, causa: f.tipo === 'CORRECTIVO' ? f.causa : null, costo_mano_obra: f.mo, costo_taller: 0, planes, repuestos: rs, compras: gs.map(filaGasto) } })
     setGuardando(false)
     if (error) { setErr(error.message); setAnular(false); return }
     toast(estado === 'ANULADO' ? 'Mantenimiento anulado; los repuestos volvieron al almacén' : mant ? 'Mantenimiento actualizado' : 'Mantenimiento registrado'); onGuardado()
@@ -72,18 +79,12 @@ export function MantenimientoForm({ d, mant, equipoId, planId, onCerrar, onGuard
         <label>Trabajo realizado<textarea rows={2} value={f.descripcion} onChange={e => set({ descripcion: e.target.value })} placeholder={f.tipo === 'CORRECTIVO' ? 'Falla encontrada y qué se hizo' : 'Ej.: cambio de aceite y filtros'} /></label>
         <div className="mt-g4">
           <label>Dónde<select value={f.lugar} onChange={e => set({ lugar: e.target.value as Mant['lugar'] })}><option value="INTERNO">En casa</option><option value="TALLER">Taller externo</option></select></label>
-          {f.lugar === 'TALLER' && <><label className="s2">Taller<input list="mtTalleres" value={f.taller} onChange={e => { const v = e.target.value, x = d.mants.find(m => m.taller === v.trim().toUpperCase() && m.taller_ruc); set({ taller: v, taller_ruc: x?.taller_ruc ?? f.taller_ruc }) }} /><datalist id="mtTalleres">{talleres.map(t => <option key={t} value={t} />)}</datalist></label>
-            <label>RUC del taller<input value={f.taller_ruc} maxLength={11} inputMode="numeric" onChange={e => set({ taller_ruc: e.target.value.replace(/\D/g, '') })} /></label></>}
-          {f.tipo === 'CORRECTIVO' && <label className={f.lugar === 'TALLER' ? '' : 's2'}>Causa<select value={f.causa} onChange={e => set({ causa: e.target.value })}><option value="">Por definir</option>{CAUSAS.map(c => <option key={c}>{c}</option>)}</select></label>}
-          <label>N° de comprobante<input value={f.comprobante} placeholder="F001-…" onChange={e => set({ comprobante: e.target.value })} /></label>
+          {f.lugar === 'TALLER' && <CampoProveedor className="s2" label="Taller" valor={taller} provs={d.provs} onCambio={setTaller} recargar={recargar} verContacto />}
+          {f.tipo === 'CORRECTIVO' && <label>Causa<select value={f.causa} onChange={e => set({ causa: e.target.value })}><option value="">Por definir</option>{CAUSAS.map(c => <option key={c}>{c}</option>)}</select></label>}
         </div>
         <div><h3>Repuestos del almacén</h3><LineasRepuesto lineas={reps} reps={d.reps} onCambio={setReps} costo disponible={id => n(d.reps.find(r => r.id === id)?.stock) + (yaUsado[id] ?? 0)} /></div>
-        <div><h3>Compras directas para este trabajo</h3><div className="mt-lineas">
-          {compras.map((c, i) => <div key={i} className="mt-linea com"><input value={c.descripcion} placeholder="Ej.: retén de rueda" aria-label="Compra" onChange={e => setCompras(l => l.map((x, j) => (j === i ? { ...x, descripcion: e.target.value } : x)))} />
-            <NumInput value={c.cantidad} aria-label="Cantidad comprada" onValue={v => setCompras(l => l.map((x, j) => (j === i ? { ...x, cantidad: Number(v) || 0 } : x)))} /><NumInput value={c.costo_unitario} aria-label="Costo unitario" onValue={v => setCompras(l => l.map((x, j) => (j === i ? { ...x, costo_unitario: Number(v) || 0 } : x)))} />
-            <span className="num">{money(c.cantidad * c.costo_unitario)}</span><button type="button" className="btn sm ghost danger" aria-label="Quitar compra" onClick={() => setCompras(l => l.filter((_, j) => j !== i))}>✕</button></div>)}
-          <div><button type="button" className="btn sm" onClick={() => setCompras(l => [...l, { descripcion: '', cantidad: 1, costo_unitario: 0 }])}>+ Compra directa</button> <span className="sub">No pasa por el almacén.</span></div></div></div>
-        <div className="mt-tot"><label>Mano de obra propia S/<NumInput value={f.mo} onValue={v => set({ mo: Number(v) || 0 })} /></label>{f.lugar === 'TALLER' && <label>Cobro del taller S/<NumInput value={f.ct} onValue={v => set({ ct: Number(v) || 0 })} /></label>}
+        <div><h3>Gastos con comprobante</h3><p className="sub mt-nota">Lo comprado o pagado para este trabajo. No pasa por el almacén.</p><GastosMant lineas={gastos} provs={d.provs} fecha={f.fecha} taller={taller} onCambio={setGastos} recargar={recargar} /></div>
+        <div className="mt-tot"><label>Mano de obra propia S/<NumInput value={f.mo} onValue={v => set({ mo: Number(v) || 0 })} /></label>
           <span className="grow" /><div><span className="sub">Costo total</span><b>{money(total)}</b></div></div>
       </fieldset>
     </Dialogo>

@@ -22,3 +22,11 @@
 .mt-fila{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:3px 0}.mt-fila .pill{white-space:normal;text-align:right}
 .mt-pie{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;align-items:center}
 @media (max-width:760px){.mt-g4{grid-template-columns:repeat(2,minmax(0,1fr))}.mt-linea,.mt-linea.com{grid-template-columns:1fr 1fr auto}.mt-linea>select,.mt-linea>input:first-child{grid-column:1/-1}.mt-linea.cab{display:none}.mt-eqs{grid-template-columns:1fr}}
+/* Proveedores y gastos con comprobante */
+.pv-campo{display:flex;flex-direction:column;gap:4px;min-width:0}.pv-campo>.btn{align-self:flex-start}.mt-g4 .pv-campo.s2{grid-column:span 2}
+.mt-form .combo label{font-size:12px;color:var(--muted);font-weight:600}.mt-form .combo-c input{color:var(--ink);font-weight:500;font-size:14px}
+.gm{display:flex;flex-direction:column;gap:10px}.gm-l{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.gm-h{display:flex;align-items:center;gap:10px}.gm-h .grow{flex:1}.gm-h select{width:auto}
+.mt-g4 .gm-3{grid-column:span 3}
+.mt-t a,.pv-campo a{color:var(--brand)}
+@media (max-width:760px){.mt-g4 .gm-3{grid-column:1/-1}}
